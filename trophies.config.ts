@@ -532,7 +532,7 @@ const config: TrophiesConfig = {
       name: "The Kelman Clock",
       summary: "Longest winter flight (up to 3 TPs)",
       description:
-        "For the longest handicapped, completed flight round up to 3 turnpoints, launched from Gransden Lodge during the winter season.",
+        "For the longest handicapped, completed flight round up to 3 turnpoints, launched from Gransden Lodge during the winter season, from 1 October until the day before the clocks go forward in March.",
       img: [
         "https://www.camgliding.uk/wp-content/uploads/2018/01/Kelman-Clock.jpg",
       ],
@@ -545,6 +545,7 @@ const config: TrophiesConfig = {
       ],
       // From 2026 the winter season ends the day before the clocks go forward
       // (the last Sunday of March); flights on that Sunday don't count.
+      // The 2025 season ended on the clock-change Sunday itself, 29 March 2026.
       season: {
         start: { month: 10, day: 1 },
         end: { month: 3, day: "lastSunday", offsetDays: -1 },
@@ -552,6 +553,17 @@ const config: TrophiesConfig = {
       history: [
         {
           untilSeason: 2025,
+          description:
+            "For the longest handicapped, completed flight round up to 3 turnpoints, launched from Gransden Lodge during the winter season, from 1 October until 29 March.",
+          season: {
+            start: { month: 10, day: 1 },
+            end: { month: 3, day: 29 },
+          },
+        },
+        {
+          untilSeason: 2024,
+          description:
+            "For the longest handicapped, completed flight round up to 3 turnpoints, launched from Gransden Lodge during the winter season, from 1 October until 31 March.",
           season: {
             start: { month: 10, day: 1 },
             end: { month: 3, day: 31 },
