@@ -1,4 +1,5 @@
 import {
+  excludedCandidates,
   findCandidates,
   formatRecordValue,
   isEligible,
@@ -186,6 +187,36 @@ describe("findCandidates", () => {
     expect(result).toHaveLength(1);
     expect(result[0].value).toBe(150);
     expect(result[0].flight.id).toBe("d");
+  });
+
+  it("skips excluded flights, so the next best can be a candidate", () => {
+    const flights = [
+      makeFlight({ id: "x", task: { ...orTask, scoringSpeedKph: 160 } }),
+      makeFlight({ id: "y", task: { ...orTask, scoringSpeedKph: 150 } }),
+    ];
+    const categories = [category("fastest-100-or", or100, 139.3)];
+    const result = findCandidates(categories, flights, { x: "Not a member" });
+    expect(result.map((c) => c.flight.id)).toEqual(["y"]);
+    expect(
+      excludedCandidates(categories, flights, { x: "Not a member" }),
+    ).toEqual([
+      expect.objectContaining({
+        flight: flights[0],
+        value: 160,
+        reason: "Not a member",
+      }),
+    ]);
+  });
+
+  it("lists no excluded candidates when an exclusion wouldn't have counted", () => {
+    const flights = [
+      makeFlight({ id: "x", task: { ...orTask, scoringSpeedKph: 100 } }),
+    ];
+    expect(
+      excludedCandidates([category("c", or100, 139.3)], flights, {
+        x: "Not a member",
+      }),
+    ).toEqual([]);
   });
 
   it("gives no candidate on a tie", () => {
