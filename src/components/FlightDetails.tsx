@@ -8,14 +8,14 @@ import {
   useMemo,
   useRef,
 } from "react";
-import { Link, useLocation, useNavigate, useSearchParams } from "react-router";
+import { Link, useLocation, useSearchParams } from "react-router";
 import { FROM_PARAM, stepsFrom } from "../lib/flightLists";
 import { formatDate } from "../lib/formatDate";
 import { type Podium, placeName } from "../lib/medals";
+import { usePageHistory } from "../lib/pageHistory";
 import { formatScore } from "../lib/results";
 import { hasSpeed, isCompletedTask } from "../lib/stats";
 import { formatPilotName } from "../lib/trophyCopyData";
-import { entryState } from "../lib/useExpanded";
 import type { Flight } from "../types";
 import { LadderLink } from "./FlightLinks";
 import { kph, PenaltyWarning } from "./FlightRow";
@@ -260,7 +260,7 @@ export const FlightDetailsProvider = ({
 }) => {
   const [params] = useSearchParams();
   const location = useLocation();
-  const navigate = useNavigate();
+  const go = usePageHistory();
   const byId = useMemo(() => new Map(flights.map((f) => [f.id, f])), [flights]);
   const shown = byId.get(params.get(FLIGHT_PARAM) ?? "");
   // The flight last shown, kept after closing so the sheet slides away with
@@ -280,15 +280,12 @@ export const FlightDetailsProvider = ({
     if (id && from) next.set(FROM_PARAM, from);
     else next.delete(FROM_PARAM);
     const search = next.toString();
-    return { pathname: location.pathname, search: search && `?${search}` };
+    return `${location.pathname}${search && `?${search}`}`;
   };
 
   const open = (f: Flight, from?: string) => {
     openerRef.current = document.activeElement as HTMLElement | null;
-    // Carries the rows the reader has expanded into the new entry.
-    navigate(withFlight(f.id, from), {
-      state: { ...(entryState() ?? {}), pushedFlight: true },
-    });
+    go("open-flight", withFlight(f.id, from));
   };
 
   // The list it was opened from, if the flight is still in it.
@@ -303,11 +300,7 @@ export const FlightDetailsProvider = ({
   const step = (direction: "previous" | "next") => () => {
     const id = new URLSearchParams(window.location.search).get(FLIGHT_PARAM);
     const to = stepsFrom(list, id ?? "")?.[direction];
-    if (to)
-      navigate(withFlight(to.id, from), {
-        replace: true,
-        state: entryState(),
-      });
+    if (to) go("keep-rows", withFlight(to.id, from));
   };
   const steps = found && {
     index: found.index,
@@ -336,10 +329,7 @@ export const FlightDetailsProvider = ({
   // URL. Back undoes the push that opened it, so Forward can reopen it; a
   // visit that started on the pop-up's link has nothing to go back to here.
   const onClose = () => {
-    if (shown) {
-      if (location.state?.pushedFlight) navigate(-1);
-      else navigate(withFlight(null), { replace: true });
-    }
+    if (shown) go("close-flight", withFlight(null));
     openerRef.current?.focus();
   };
 

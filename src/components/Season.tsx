@@ -1,5 +1,5 @@
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { useSearchParams } from "react-router-dom";
+import { usePageHistory, withParams } from "../lib/pageHistory";
 import { clampSeason, FIRST_SEASON, latestSeason } from "../lib/season";
 
 const buttonClass =
@@ -40,16 +40,13 @@ export const SeasonPicker = ({
 
 /** The season picker bound to the page's ?season= query parameter. */
 const Season = ({ season }: { season: number }) => {
-  const [, setSearchParams] = useSearchParams();
+  const go = usePageHistory();
 
+  // Another season's rows: they start collapsed.
   const goToSeason = (year: number) =>
-    setSearchParams(
-      (prev) => {
-        const next = new URLSearchParams(prev);
-        next.set("season", String(year));
-        return next;
-      },
-      { replace: true },
+    go(
+      "reset-rows",
+      withParams((p) => p.set("season", String(year))),
     );
 
   return <SeasonPicker season={season} onChange={goToSeason} />;

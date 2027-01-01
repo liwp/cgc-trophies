@@ -18,6 +18,7 @@ import Toggle from "../components/Toggle";
 import TopTasks from "../components/TopTasks";
 import { flightLists } from "../lib/flightLists";
 import type { Podium } from "../lib/medals";
+import { usePageHistory, withParams } from "../lib/pageHistory";
 import { seasonResults } from "../lib/results";
 import {
   bestDays,
@@ -31,7 +32,6 @@ import {
   taskBreakdown,
   topTasks,
 } from "../lib/stats";
-import { entryState } from "../lib/useExpanded";
 import useFlights from "../lib/useFlights";
 import type { Flight } from "../types";
 
@@ -139,20 +139,19 @@ const SummaryTiles = ({
 
 const StatsPage = () => {
   const state = useFlights();
-  const [searchParams, setSearchParams] = useSearchParams();
+  const [searchParams] = useSearchParams();
+  const go = usePageHistory();
   // Home-site launches by default; ?site=all includes flights launched elsewhere.
   const homeOnly = searchParams.get("site") !== "all";
 
+  // The same rows, just more or fewer flights.
   const toggleHomeOnly = () =>
-    setSearchParams(
-      (prev) => {
-        const next = new URLSearchParams(prev);
-        if (homeOnly) next.set("site", "all");
-        else next.delete("site");
-        return next;
-      },
-      // Keeps the expanded rows: the same rows, just more or fewer flights.
-      { replace: true, state: entryState() },
+    go(
+      "keep-rows",
+      withParams((p) => {
+        if (homeOnly) p.set("site", "all");
+        else p.delete("site");
+      }),
     );
 
   const summaries = useMemo(() => {
