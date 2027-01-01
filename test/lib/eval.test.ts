@@ -795,10 +795,10 @@ describe("trophyEval DSL", () => {
         defaultSeason,
         2024,
         [makeFlight({ id: "1", pilot: "A" })],
-        // @ts-expect-error ">" isn't a comparator; the type rejects it too
-        speedTrophy([["filter", "glider.handicap", ">", 95]]),
+        // @ts-expect-error "!=" isn't a comparator; the type rejects it too
+        speedTrophy([["filter", "glider.handicap", "!=", 95]]),
       ),
-    ).toThrow("Unknown filter predicate: >");
+    ).toThrow("Unknown filter predicate: !=");
   });
 
   it("throws on an unknown op", () => {

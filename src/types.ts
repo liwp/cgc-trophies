@@ -94,7 +94,7 @@ export type FilterExpr =
   | ["filter", FieldsOfType<boolean>]
   // Keep flights where the field equals the value.
   | { [P in FlightField]: ["filter", P, "=", FlightValue<P>] }[FlightField]
-  | ["filter", FieldsOfType<number>, "<=", number]
+  | ["filter", FieldsOfType<number>, "<=" | ">", number]
   // Array equality in either direction (reversible routes, e.g. BUG-MEN).
   | ["filter", FieldsOfType<string[]>, "<=>", string[]];
 
