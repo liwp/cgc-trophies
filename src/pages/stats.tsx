@@ -16,6 +16,7 @@ import Season from "../components/Season";
 import Superlatives from "../components/Superlatives";
 import Toggle from "../components/Toggle";
 import TopTasks from "../components/TopTasks";
+import { flightLists } from "../lib/flightLists";
 import { type Podium, podiumPlaces } from "../lib/medals";
 import { evaluateTrophy } from "../lib/results";
 import {
@@ -33,6 +34,7 @@ import {
 import { resolveTrophies } from "../lib/trophyHistory";
 import { entryState } from "../lib/useExpanded";
 import useFlights from "../lib/useFlights";
+import type { Flight } from "../types";
 
 const percent = (v: number) => `${Math.round(v)}%`;
 
@@ -176,6 +178,12 @@ const StatsPage = () => {
     };
   }, [state, homeOnly]);
 
+  // The lists the flight pop-up steps through, as the tables show them.
+  const lists = useMemo(
+    () => (summaries ? flightLists(summaries) : new Map<string, Flight[]>()),
+    [summaries],
+  );
+
   // Trophy podiums are scored as the trophy pages score them, whichever
   // launches the tables show, so the two always agree.
   const podiums = useMemo(
@@ -201,6 +209,7 @@ const StatsPage = () => {
     <PageLayout>
       <FlightDetailsProvider
         flights={state.allFlights}
+        lists={lists}
         podiums={podiums}
         season={season}
       >

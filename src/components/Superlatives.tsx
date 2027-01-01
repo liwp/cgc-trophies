@@ -1,10 +1,11 @@
 import type { ReactNode } from "react";
+import { highlightKey } from "../lib/flightLists";
 import type { Superlative } from "../lib/stats";
 import { formatPilotName, shortPilotName } from "../lib/trophyCopyData";
 import { useExpanded } from "../lib/useExpanded";
 import type { Flight } from "../types";
 import ExpandButton from "./ExpandButton";
-import { useFlightDetails } from "./FlightDetails";
+import { InFlightList, useOpenFlight } from "./FlightDetails";
 
 const cardClass =
   "flex flex-col rounded-xl border border-gray-200 bg-white px-4 py-3";
@@ -46,7 +47,7 @@ const FlightCard = ({
   flight: Flight;
   detail: string;
 }) => {
-  const { open } = useFlightDetails();
+  const open = useOpenFlight();
   return (
     <li className="flex">
       <button
@@ -84,7 +85,7 @@ const ExpandingCard = ({
   summary: (expanded: boolean) => ReactNode;
   children: ReactNode;
 }) => {
-  const [expanded, toggle] = useExpanded(`highlight:${card.key}`);
+  const [expanded, toggle] = useExpanded(highlightKey(card));
   return (
     // biome-ignore lint/a11y/useKeyWithClickEvents: the chevron is the keyboard way in
     <li className={`${cardClass} ${clickable}`} onClick={toggle}>
@@ -100,7 +101,7 @@ const ExpandingCard = ({
 
 /** A day's flights, each opening its pop-up. */
 const DayFlights = ({ flights }: { flights: Flight[] }) => {
-  const { open } = useFlightDetails();
+  const open = useOpenFlight();
   return (
     <ul className="mt-1 flex flex-col gap-1 text-sm">
       {flights.map((flight) => (
@@ -166,7 +167,9 @@ const Card = ({ card }: { card: Superlative }) => {
         label={`${card.title}: all flights`}
         summary={() => `${pilots} ${pilots === 1 ? "pilot" : "pilots"}`}
       >
-        <DayFlights flights={flights} />
+        <InFlightList listKey={highlightKey(card)}>
+          <DayFlights flights={flights} />
+        </InFlightList>
       </ExpandingCard>
     );
   }

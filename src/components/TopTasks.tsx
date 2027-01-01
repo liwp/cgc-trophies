@@ -1,9 +1,10 @@
+import { taskKey } from "../lib/flightLists";
 import type { TopTask } from "../lib/stats";
 import { useExpanded } from "../lib/useExpanded";
 import type { Flight } from "../types";
 import { pad, Th } from "./CompactTable";
 import ExpandButton from "./ExpandButton";
-import { useFlightDetails } from "./FlightDetails";
+import { InFlightList, useOpenFlight } from "./FlightDetails";
 import { FlightSpeed, FlightSummary, flightCell, kph } from "./FlightRow";
 import Route from "./Route";
 
@@ -15,7 +16,7 @@ const sub = "text-xs text-gray-400";
  * completion and speed columns, which leaves room for "Not completed".
  */
 const TaskFlightRow = ({ flight }: { flight: Flight }) => {
-  const { open } = useFlightDetails();
+  const open = useOpenFlight();
   return (
     <tr
       className="cursor-pointer bg-gray-50 text-gray-500 hover:bg-gray-100 transition-colors"
@@ -30,7 +31,7 @@ const TaskFlightRow = ({ flight }: { flight: Flight }) => {
 };
 
 const TaskRow = ({ task }: { task: TopTask }) => {
-  const [expanded, toggle] = useExpanded(`task:${task.route.join("-")}`);
+  const [expanded, toggle] = useExpanded(taskKey(task));
   const { route, taskDistanceKm, completed, total, avgSpeedKph, flights } =
     task;
   return (
@@ -68,10 +69,13 @@ const TaskRow = ({ task }: { task: TopTask }) => {
           {kph(avgSpeedKph)}
         </td>
       </tr>
-      {expanded &&
-        flights.map((flight) => (
-          <TaskFlightRow key={flight.id} flight={flight} />
-        ))}
+      {expanded && (
+        <InFlightList listKey={taskKey(task)}>
+          {flights.map((flight) => (
+            <TaskFlightRow key={flight.id} flight={flight} />
+          ))}
+        </InFlightList>
+      )}
     </>
   );
 };

@@ -4,7 +4,7 @@ import { hasSpeed, isCompletedTask } from "../lib/stats";
 import { formatPilotName, shortPilotName } from "../lib/trophyCopyData";
 import type { Flight } from "../types";
 import { dateText, ShortDate } from "./CompactTable";
-import { useFlightDetails } from "./FlightDetails";
+import { useOpenFlight } from "./FlightDetails";
 import { RowMedal } from "./Medal";
 import Tooltip from "./Tooltip";
 
@@ -49,7 +49,7 @@ export const PilotButton = ({
   /** Just the name, where a click on its row does something else. */
   asText?: boolean;
 }) => {
-  const { open } = useFlightDetails();
+  const open = useOpenFlight();
   const name = formatPilotName(flight.pilot);
   if (asText)
     return (

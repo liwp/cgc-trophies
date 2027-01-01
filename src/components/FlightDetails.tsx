@@ -1,4 +1,4 @@
-import { X } from "lucide-react";
+import { ChevronLeft, ChevronRight, X } from "lucide-react";
 import {
   createContext,
   type ReactNode,
@@ -9,6 +9,7 @@ import {
   useRef,
 } from "react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router";
+import { FROM_PARAM, stepsFrom } from "../lib/flightLists";
 import { formatDate } from "../lib/formatDate";
 import { type Podium, placeName } from "../lib/medals";
 import { formatScore } from "../lib/results";
@@ -21,8 +22,13 @@ import { kph, PenaltyWarning } from "./FlightRow";
 import { MedalIcon } from "./Medal";
 
 type FlightDetailsContext = {
-  /** Show a flight's details in the pop-up. */
-  open: (flight: Flight) => void;
+  /**
+   * Show a flight's details in the pop-up; `from`, the list it was opened
+   * from, lets the pop-up step through that list.
+   */
+  open: (flight: Flight, from?: string) => void;
+  /** The pop-up's lists of flights by key, to step through. */
+  lists: Map<string, Flight[]>;
   /** Each flight id's trophy podium places, best first. */
   podiums: Map<string, Podium[]>;
   /** The season the places are for, for links to its trophy pages. */
@@ -31,11 +37,34 @@ type FlightDetailsContext = {
 
 const Context = createContext<FlightDetailsContext>({
   open: () => {},
+  lists: new Map(),
   podiums: new Map(),
   season: 0,
 });
 
 export const useFlightDetails = () => useContext(Context);
+
+/** The list of flights the components inside belong to, by its key. */
+const ListContext = createContext<string | undefined>(undefined);
+
+/**
+ * Marks the flights inside as one of the page's lists (a day's, a task's, a
+ * glider's), so their pop-up can step through it.
+ */
+export const InFlightList = ({
+  listKey,
+  children,
+}: {
+  listKey: string;
+  children: ReactNode;
+}) => <ListContext.Provider value={listKey}>{children}</ListContext.Provider>;
+
+/** Opens a flight's pop-up, in the list the caller sits in if any. */
+export const useOpenFlight = () => {
+  const { open } = useContext(Context);
+  const from = useContext(ListContext);
+  return (flight: Flight) => open(flight, from);
+};
 
 /** A speed, or why there isn't one, as the stats tables show it. */
 const speed = (flight: Flight, value: number) =>
@@ -60,14 +89,60 @@ const Detail = ({
   </div>
 );
 
+/** The pop-up's way through its list: where it is, and a step either way. */
+type Steps = {
+  index: number;
+  total: number;
+  previous?: () => void;
+  next?: () => void;
+};
+
+const StepButton = ({
+  label,
+  onClick,
+  children,
+}: {
+  label: string;
+  onClick?: () => void;
+  children: ReactNode;
+}) => (
+  <button
+    type="button"
+    aria-label={label}
+    // Kept rather than hidden at the ends, so the other one stays put.
+    disabled={!onClick}
+    onClick={onClick}
+    className="text-gray-400 hover:text-gray-700 disabled:opacity-30 disabled:hover:text-gray-400"
+  >
+    {children}
+  </button>
+);
+
+/** Previous and next, with where the flight is in its list. */
+const Stepper = ({ steps }: { steps: Steps }) => (
+  <div className="flex items-center gap-1 text-xs text-gray-500 tabular-nums">
+    <StepButton label="Previous flight" onClick={steps.previous}>
+      <ChevronLeft size={18} aria-hidden />
+    </StepButton>
+    <span aria-live="polite">
+      {steps.index + 1} of {steps.total}
+    </span>
+    <StepButton label="Next flight" onClick={steps.next}>
+      <ChevronRight size={18} aria-hidden />
+    </StepButton>
+  </div>
+);
+
 const Details = ({
   flight,
   headingId,
   onClose,
+  steps,
 }: {
   flight: Flight;
   headingId: string;
   onClose: () => void;
+  steps?: Steps;
 }) => {
   const { glider, task } = flight;
   const { season, podiums: places } = useContext(Context);
@@ -82,6 +157,7 @@ const Details = ({
           </span>
         </h2>
         <div className="flex shrink-0 items-center gap-3">
+          {steps && <Stepper steps={steps} />}
           <PenaltyWarning flight={flight} side="bottom" />
           {/* Below and leftwards: above, the pop-up's edge would cut it off. */}
           <LadderLink
@@ -162,16 +238,22 @@ export const FLIGHT_PARAM = "flight";
  *
  * The open pop-up is in the URL (`?flight=<id>`), pushed as a history entry:
  * Back from a page linked in it reopens it, Back while it's open closes it,
- * and the link can be shared.
+ * and the link can be shared. Opened from a list, the list is in the URL too
+ * (`&from=<key>`), and the pop-up steps through it (its buttons, or ← and →),
+ * replacing the flight in the URL so Back still closes it in one go; a
+ * shared link rebuilds the same list.
  */
 export const FlightDetailsProvider = ({
   flights,
+  lists,
   podiums,
   season,
   children,
 }: {
   /** Every flight the pop-up could show, to find the URL's one by id. */
   flights: Flight[];
+  /** The page's lists of flights by key, to step through (see flightLists). */
+  lists: Map<string, Flight[]>;
   podiums: Map<string, Podium[]>;
   season: number;
   children: ReactNode;
@@ -190,21 +272,48 @@ export const FlightDetailsProvider = ({
   const openerRef = useRef<HTMLElement | null>(null);
   const headingId = useId();
 
-  /** This page's URL with the pop-up's flight set, or removed. */
-  const withFlight = (id: string | null) => {
+  /** This page's URL with the pop-up's flight and list set, or removed. */
+  const withFlight = (id: string | null, from?: string) => {
     const next = new URLSearchParams(params);
     if (id) next.set(FLIGHT_PARAM, id);
     else next.delete(FLIGHT_PARAM);
+    if (id && from) next.set(FROM_PARAM, from);
+    else next.delete(FROM_PARAM);
     const search = next.toString();
     return { pathname: location.pathname, search: search && `?${search}` };
   };
 
-  const open = (f: Flight) => {
+  const open = (f: Flight, from?: string) => {
     openerRef.current = document.activeElement as HTMLElement | null;
     // Carries the rows the reader has expanded into the new entry.
-    navigate(withFlight(f.id), {
+    navigate(withFlight(f.id, from), {
       state: { ...(entryState() ?? {}), pushedFlight: true },
     });
+  };
+
+  // The list it was opened from, if the flight is still in it.
+  const from = params.get(FROM_PARAM) ?? undefined;
+  const list = from ? lists.get(from) : undefined;
+  const found = shown && stepsFrom(list, shown.id);
+  // A step goes from the flight in the URL now, not as of the last render:
+  // React Router applies navigations a moment late, so a quick second press
+  // would otherwise repeat the first. It replaces this entry, keeping its
+  // state (expanded rows, and how it was opened), so Back still closes the
+  // pop-up in one go.
+  const step = (direction: "previous" | "next") => () => {
+    const id = new URLSearchParams(window.location.search).get(FLIGHT_PARAM);
+    const to = stepsFrom(list, id ?? "")?.[direction];
+    if (to)
+      navigate(withFlight(to.id, from), {
+        replace: true,
+        state: entryState(),
+      });
+  };
+  const steps = found && {
+    index: found.index,
+    total: found.total,
+    previous: found.previous && step("previous"),
+    next: found.next && step("next"),
   };
   const close = () => dialogRef.current?.close();
 
@@ -235,14 +344,28 @@ export const FlightDetailsProvider = ({
   };
 
   return (
-    <Context.Provider value={{ open, podiums, season }}>
+    <Context.Provider value={{ open, lists, podiums, season }}>
       {children}
-      {/* biome-ignore lint/a11y/useKeyWithClickEvents: Esc is the keyboard way out */}
       <dialog
         ref={dialogRef}
         tabIndex={-1}
         aria-labelledby={headingId}
         onClose={onClose}
+        // ← and → step through the list, unless a modifier means something
+        // else (Alt+← is Back).
+        onKeyDown={(e) => {
+          if (!steps || e.altKey || e.metaKey || e.ctrlKey || e.shiftKey)
+            return;
+          const step =
+            e.key === "ArrowLeft"
+              ? steps.previous
+              : e.key === "ArrowRight"
+                ? steps.next
+                : undefined;
+          if (!step) return;
+          e.preventDefault();
+          step();
+        }}
         // A click on the backdrop lands on the dialog itself; one on its
         // content lands on the content.
         onClick={(e) => {
@@ -257,7 +380,12 @@ export const FlightDetailsProvider = ({
         className="m-auto outline-none max-h-[calc(100dvh-1rem)] w-full max-w-md overflow-y-auto rounded-xl bg-white p-0 shadow-[0_24px_64px_-12px_rgb(0_0_0/0.3)] backdrop:bg-gray-900/40 backdrop:opacity-0 open:backdrop:opacity-100 starting:open:backdrop:opacity-0 backdrop:transition-[opacity,overlay,display] backdrop:transition-discrete backdrop:duration-300 motion-reduce:backdrop:transition-none max-sm:mb-0 max-sm:max-w-none max-sm:rounded-b-none max-sm:translate-y-full max-sm:open:translate-none max-sm:starting:open:translate-y-full max-sm:transition-[translate,overlay,display] max-sm:transition-discrete max-sm:duration-300 max-sm:ease-out max-sm:motion-reduce:transition-none sm:translate-y-2 sm:scale-[0.98] sm:opacity-0 sm:open:translate-none sm:open:scale-none sm:open:opacity-100 sm:starting:open:translate-y-2 sm:starting:open:scale-[0.98] sm:starting:open:opacity-0 sm:transition-[opacity,translate,scale,overlay,display] sm:transition-discrete sm:duration-200 sm:ease-out sm:motion-reduce:transition-none"
       >
         {flight && (
-          <Details flight={flight} headingId={headingId} onClose={close} />
+          <Details
+            flight={flight}
+            headingId={headingId}
+            onClose={close}
+            steps={shown ? steps || undefined : undefined}
+          />
         )}
       </dialog>
     </Context.Provider>

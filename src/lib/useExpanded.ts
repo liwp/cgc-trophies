@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { FROM_PARAM } from "./flightLists";
 
 /** Where the expanded rows sit in a history entry's state. */
 const KEY = "expanded";
@@ -41,8 +42,11 @@ export const useExpanded = (key: string): [boolean, () => void] => {
   // From the live entry, not React Router's copy, which misses the toggles
   // written behind its back: a row remounted (say while flights reload)
   // would come back collapsed.
-  const [expanded, setExpanded] = useState(() =>
-    expandedKeys(entryState()).includes(key),
+  // A shared pop-up link opens the row its list is in, too.
+  const [expanded, setExpanded] = useState(
+    () =>
+      expandedKeys(entryState()).includes(key) ||
+      new URLSearchParams(window.location.search).get(FROM_PARAM) === key,
   );
   const toggle = () => {
     const next = !expanded;

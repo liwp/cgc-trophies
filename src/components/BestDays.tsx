@@ -1,10 +1,11 @@
 import { type ReactNode, useState } from "react";
+import { dayKey } from "../lib/flightLists";
 import { type DayStats, routeOf } from "../lib/stats";
 import { useExpanded } from "../lib/useExpanded";
 import type { Flight } from "../types";
 import { dateText as date, pad, ShortDate, Th } from "./CompactTable";
 import ExpandButton, { ExpandSpacer } from "./ExpandButton";
-import { useFlightDetails } from "./FlightDetails";
+import { InFlightList, useOpenFlight } from "./FlightDetails";
 import { PilotWithMedal } from "./FlightRow";
 import Route from "./Route";
 
@@ -35,7 +36,7 @@ const FlightList = ({
   /** Whether a line opens its flight; off while the row expands instead. */
   interactive: boolean;
 }) => {
-  const { open } = useFlightDetails();
+  const open = useOpenFlight();
   return (
     <ul className={`flex flex-col gap-1.5 ${className}`}>
       {flights.map((flight) => (
@@ -57,7 +58,7 @@ const FlightList = ({
 };
 
 const DayRow = ({ day }: { day: DayStats }) => {
-  const [expanded, toggle] = useExpanded(`day:${day.date.getTime()}`);
+  const [expanded, toggle] = useExpanded(dayKey(day));
   const { flights, scoringKm } = day;
   const weekday = date(day.date, { weekday: "short" });
   const dayMonth = date(day.date, { day: "numeric", month: "short" });
@@ -69,66 +70,68 @@ const DayRow = ({ day }: { day: DayStats }) => {
   const expandable = flights.length > 1;
   const expandsOnClick = expandable && !expanded;
   return (
-    <tr
-      className={`border-b border-gray-100 align-top ${
-        expandsOnClick
-          ? "cursor-pointer hover:bg-gray-50 transition-colors"
-          : ""
-      }`}
-      onClick={expandsOnClick ? toggle : undefined}
-    >
-      <td className={`${pad} whitespace-nowrap font-medium text-gray-900`}>
-        <div className="flex items-start gap-1.5">
-          {expandable ? (
-            <ExpandButton
-              expanded={expanded}
-              onToggle={toggle}
-              label={`All flights on ${weekday} ${dayMonth}`}
-              className="mt-0.5"
-            />
-          ) : (
-            <ExpandSpacer />
-          )}
-          <ShortDate date={day.date} />
-        </div>
-      </td>
-      <td className={`${pad} text-right tabular-nums whitespace-nowrap`}>
-        <div className="text-gray-700">{km(scoringKm)}</div>
-        <div className="text-xs text-gray-400">
-          {flights.length} {flights.length === 1 ? "flight" : "flights"}
-        </div>
-      </td>
-      <td className={pad}>
-        <FlightList
-          flights={shown}
-          hover={hover}
-          interactive={!expandsOnClick}
-          item={(flight) => (
-            <PilotWithMedal flight={flight} asText={expandsOnClick} />
-          )}
-        />
-      </td>
-      <td className={pad}>
-        <FlightList
-          flights={shown}
-          hover={hover}
-          interactive={!expandsOnClick}
-          className="text-right tabular-nums whitespace-nowrap text-gray-500"
-          item={(flight) => km(flight.task.scoringDistanceKm)}
-        />
-      </td>
-      {/* The task only where there's room for it. */}
-      <td className={`${pad} hidden lg:table-cell`}>
-        <FlightList
-          flights={shown}
-          hover={hover}
-          truncate={false}
-          interactive={!expandsOnClick}
-          className="whitespace-nowrap text-gray-700"
-          item={(flight) => <Route route={routeOf(flight).filter(Boolean)} />}
-        />
-      </td>
-    </tr>
+    <InFlightList listKey={dayKey(day)}>
+      <tr
+        className={`border-b border-gray-100 align-top ${
+          expandsOnClick
+            ? "cursor-pointer hover:bg-gray-50 transition-colors"
+            : ""
+        }`}
+        onClick={expandsOnClick ? toggle : undefined}
+      >
+        <td className={`${pad} whitespace-nowrap font-medium text-gray-900`}>
+          <div className="flex items-start gap-1.5">
+            {expandable ? (
+              <ExpandButton
+                expanded={expanded}
+                onToggle={toggle}
+                label={`All flights on ${weekday} ${dayMonth}`}
+                className="mt-0.5"
+              />
+            ) : (
+              <ExpandSpacer />
+            )}
+            <ShortDate date={day.date} />
+          </div>
+        </td>
+        <td className={`${pad} text-right tabular-nums whitespace-nowrap`}>
+          <div className="text-gray-700">{km(scoringKm)}</div>
+          <div className="text-xs text-gray-400">
+            {flights.length} {flights.length === 1 ? "flight" : "flights"}
+          </div>
+        </td>
+        <td className={pad}>
+          <FlightList
+            flights={shown}
+            hover={hover}
+            interactive={!expandsOnClick}
+            item={(flight) => (
+              <PilotWithMedal flight={flight} asText={expandsOnClick} />
+            )}
+          />
+        </td>
+        <td className={pad}>
+          <FlightList
+            flights={shown}
+            hover={hover}
+            interactive={!expandsOnClick}
+            className="text-right tabular-nums whitespace-nowrap text-gray-500"
+            item={(flight) => km(flight.task.scoringDistanceKm)}
+          />
+        </td>
+        {/* The task only where there's room for it. */}
+        <td className={`${pad} hidden lg:table-cell`}>
+          <FlightList
+            flights={shown}
+            hover={hover}
+            truncate={false}
+            interactive={!expandsOnClick}
+            className="whitespace-nowrap text-gray-700"
+            item={(flight) => <Route route={routeOf(flight).filter(Boolean)} />}
+          />
+        </td>
+      </tr>
+    </InFlightList>
   );
 };
 
