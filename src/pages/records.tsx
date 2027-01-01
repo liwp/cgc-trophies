@@ -12,6 +12,7 @@ import { flightDetailsUrl } from "../lib/links";
 import {
   formatClubRecordValue,
   groupCategories,
+  NO_CLAIM,
   recordHistory,
   routeTooltip,
   turnpointLabel,
@@ -186,21 +187,33 @@ const RecordRow = ({ category }: { category: RecordCategory }) => {
         </td>
         <td className="px-4 py-3">
           <TaskCode category={category} />
-          {record.turnpoints.length > 0 && (
+          {record && record.turnpoints.length > 0 && (
             <div className="text-xs text-gray-500 whitespace-nowrap">
               <Route record={record} />
             </div>
           )}
         </td>
         <td className="px-4 py-3">
-          <div className="font-medium text-gray-900">{record.pilot}</div>
-          <div className="text-xs text-gray-500">{record.glider}</div>
+          {record && (
+            <>
+              <div className="font-medium text-gray-900">{record.pilot}</div>
+              <div className="text-xs text-gray-500">{record.glider}</div>
+            </>
+          )}
         </td>
         <td className="px-4 py-3 whitespace-nowrap">
-          <div className="font-semibold">
-            <RecordValue category={category} record={record} />
-          </div>
-          <div className="text-xs text-gray-500">{formatDate(record.date)}</div>
+          {record ? (
+            <>
+              <div className="font-semibold">
+                <RecordValue category={category} record={record} />
+              </div>
+              <div className="text-xs text-gray-500">
+                {formatDate(record.date)}
+              </div>
+            </>
+          ) : (
+            <span className="text-gray-500">{NO_CLAIM}</span>
+          )}
         </td>
       </tr>
       {open && (
@@ -228,27 +241,37 @@ const RecordCard = ({ category }: { category: RecordCategory }) => {
     >
       <div className="flex items-baseline justify-between gap-2">
         <TaskCode category={category} full />
-        <span className="font-semibold whitespace-nowrap">
-          <RecordValue category={category} record={record} />
-        </span>
-      </div>
-      <div className="flex items-baseline justify-between gap-2 text-sm">
-        <span className="text-gray-900">{record.pilot}</span>
-        <span className="text-xs text-gray-500">{formatDate(record.date)}</span>
-      </div>
-      <div className="flex items-center justify-between gap-2 text-xs text-gray-500">
-        <span>
-          {record.turnpoints.length > 0 && (
-            <>
-              <Route record={record} /> ·{" "}
-            </>
-          )}
-          {record.glider}
-        </span>
-        {hasHistory && (
-          <HistoryToggle open={open} onToggle={() => setOpen((o) => !o)} />
+        {record ? (
+          <span className="font-semibold whitespace-nowrap">
+            <RecordValue category={category} record={record} />
+          </span>
+        ) : (
+          <span className="text-sm text-gray-500">{NO_CLAIM}</span>
         )}
       </div>
+      {record && (
+        <>
+          <div className="flex items-baseline justify-between gap-2 text-sm">
+            <span className="text-gray-900">{record.pilot}</span>
+            <span className="text-xs text-gray-500">
+              {formatDate(record.date)}
+            </span>
+          </div>
+          <div className="flex items-center justify-between gap-2 text-xs text-gray-500">
+            <span>
+              {record.turnpoints.length > 0 && (
+                <>
+                  <Route record={record} /> ·{" "}
+                </>
+              )}
+              {record.glider}
+            </span>
+            {hasHistory && (
+              <HistoryToggle open={open} onToggle={() => setOpen((o) => !o)} />
+            )}
+          </div>
+        </>
+      )}
       {open && (
         <div className="pt-1">
           <History category={category} />

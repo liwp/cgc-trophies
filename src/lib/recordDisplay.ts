@@ -76,6 +76,9 @@ export function recordHistory(category: RecordCategory): ClubRecord[] {
   return [...category.superseded].reverse();
 }
 
+/** Shown in place of the achievement while a category has no record. */
+export const NO_CLAIM = "No claim";
+
 /** A record's achievement as shown on the records page. */
 export function formatClubRecordValue(
   rule: RecordRule,

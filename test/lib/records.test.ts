@@ -279,6 +279,18 @@ describe("findCandidates", () => {
     ).toEqual([]);
   });
 
+  it("fills an unclaimed category with the first qualifying flight", () => {
+    const empty = { ...category("c", or100, 0), record: undefined };
+    const result = findCandidates(
+      [empty],
+      [on("2022-08-14", 90.5), on("2013-08-31", 90), on("2014-07-29", 95)],
+    );
+    expect(result.map((c) => [c.flight.id, c.beats])).toEqual([
+      ["2013-08-31", undefined],
+      ["2014-07-29", 90],
+    ]);
+  });
+
   it("never yields height candidates", () => {
     expect(
       findCandidates([category("h", { kind: "height" }, 0)], [makeFlight()]),
@@ -303,6 +315,11 @@ describe("formatRecordValue", () => {
     },
   });
 
+  it("shows that a category has no claim", () => {
+    expect(
+      formatRecordValue({ ...category("x", orRule, 0), record: undefined }),
+    ).toBe("No claim");
+  });
   it("shows a speed with its distance", () => {
     expect(formatRecordValue(rec(orRule, 116.6, 515.25))).toBe(
       "116.6 km/h (515.3 km)",

@@ -268,7 +268,8 @@ export interface RecordCategory {
   code: string;
   group: RecordGroup;
   rule: RecordRule;
-  record: ClubRecord;
+  /** Left out while no flight has claimed the category */
+  record?: ClubRecord;
   /** Oldest first */
   superseded: ClubRecord[];
   ukRecord?: { status: "current" | "former"; lists: string[] };
@@ -278,6 +279,9 @@ export interface CandidateRecord {
   category: RecordCategory;
   flight: Flight;
   value: number;
-  /** The record this candidate beats: the current record or an earlier candidate. */
-  beats: number;
+  /**
+   * The record this candidate beats: the current record or an earlier
+   * candidate. Left out for the first flight in an unclaimed category.
+   */
+  beats?: number;
 }

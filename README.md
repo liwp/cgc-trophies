@@ -189,7 +189,8 @@ order, using actual speeds and the FAI SC3 rules: a new record must beat the
 standing one by more than 1 km or 1 km/h, only the best flight of a day counts,
 triangles need FAI geometry, and speed flights must stay within the 1000 m
 height-loss limit. It lists every flight that would have broken a record, so a
-category can show several in turn; the last one is the current record. Height records
+category can show several in turn; the last one is the current record. The first
+qualifying flight fills a category with no `record` yet. Height records
 are never derived from ladder data. The script only prints; a person approves
 each candidate and edits `records.config.ts` by hand, then sets
 `checkedThroughSeason` to the season just reviewed.
