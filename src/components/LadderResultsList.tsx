@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { formatDate } from "../lib/formatDate";
+import { sharedPositions } from "../lib/positions";
 import { formatScore } from "../lib/results";
 import { formatPilotName, ladderCopyData } from "../lib/trophyCopyData";
 import type { Flight, LadderResult } from "../types";
@@ -216,6 +217,9 @@ const LadderResultsList = ({
     );
   }
 
+  // Ties share a place (1, 2, 2, 4), as on the flight trophy pages.
+  const positions = sharedPositions(results.map((r) => r.totalScore));
+
   return (
     <>
       <div className="hidden overflow-x-auto sm:block">
@@ -236,7 +240,7 @@ const LadderResultsList = ({
               <LadderResultRow
                 key={result.key}
                 result={result}
-                rank={i + 1}
+                rank={positions[i]}
                 isSyndicate={isSyndicate}
               />
             ))}
@@ -248,7 +252,7 @@ const LadderResultsList = ({
           <LadderResultCard
             key={result.key}
             result={result}
-            rank={i + 1}
+            rank={positions[i]}
             isSyndicate={isSyndicate}
           />
         ))}

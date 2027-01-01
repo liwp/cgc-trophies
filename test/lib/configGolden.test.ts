@@ -91,8 +91,10 @@ describe("trophy config golden results", () => {
   });
 
   // The stats page's medals and the trophy pages read the same results, so
-  // every top-three result's flights carry that trophy's place and no other
-  // flight (excluded ones included) carries a place for it.
+  // every podium result's flights carry that trophy's place and no other
+  // flight (excluded ones included) carries a place for it. A flight
+  // trophy's places go to each pilot's best flight; on either kind, a tie
+  // shares a place and the next is skipped (1, 2, 2, 4).
   it.each(FIXTURE_SEASONS)("season %i podiums match results", (season) => {
     const { trophies, podiums } = seasonResults(
       season,
@@ -100,15 +102,24 @@ describe("trophy config golden results", () => {
     );
     const expected = new Map<string, string[]>();
     for (const e of trophies) {
-      const top =
+      // Each result's score and the flights its place goes to.
+      const ranked =
         e.type === "ladder"
-          ? e.results.slice(0, PODIUM).map((r) => r.flights)
-          : e.results.slice(0, PODIUM).map((f) => [f]);
-      top.forEach((flights, i) => {
+          ? e.results.map((r) => ({ score: r.totalScore, flights: r.flights }))
+          : e.results
+              .filter(
+                (f, i, all) => all.findIndex((g) => g.pilot === f.pilot) === i,
+              )
+              .map((f) => ({ score: f.score.value, flights: [f] }));
+      ranked.forEach(({ score, flights }, i) => {
+        // One more than the results scoring differently ahead of it.
+        const place =
+          1 + ranked.slice(0, i).filter((r) => r.score !== score).length;
+        if (place > PODIUM) return;
         for (const f of flights)
           expected.set(f.id, [
             ...(expected.get(f.id) ?? []),
-            `${e.trophy.id}:${i + 1}`,
+            `${e.trophy.id}:${place}`,
           ]);
       });
     }

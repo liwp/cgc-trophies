@@ -177,9 +177,11 @@ async function expandAll(page: Page) {
   }
 }
 
-// Alex Holswilder's 17 Jul 2024 flight: first on three trophies, third on one.
+// Alex Holswilder's 17 Jul 2024 flight: first on three trophies. (It was
+// third on the Mug Metal Machin Trophy too, but as Alex's second-best flight
+// there it gets no medal: places go to each pilot's best flight.)
 const GOLDS =
-  "Trophies: Gold · Pot Pewter Pringle, Gold · Complicity Cup, Gold · Jubilee Bowl, Bronze · Mug Metal Machin Trophy";
+  "Trophies: Gold · Pot Pewter Pringle, Gold · Complicity Cup, Gold · Jubilee Bowl";
 
 test("a podium flight shows its best medal next to the pilot, with a tooltip naming the trophies", async ({
   page,
@@ -196,9 +198,8 @@ test("a podium flight shows its best medal next to the pilot, with a tooltip nam
     "Gold · Pot Pewter Pringle",
     "Gold · Complicity Cup",
     "Gold · Jubilee Bowl",
-    "Bronze · Mug Metal Machin Trophy",
   ]);
-  await expect(tooltip.first().locator("svg")).toHaveCount(4);
+  await expect(tooltip.first().locator("svg")).toHaveCount(3);
 });
 
 test("the pop-up lists every podium place, best first", async ({ page }) => {
@@ -219,7 +220,6 @@ test("the pop-up lists every podium place, best first", async ({ page }) => {
       /^Gold · Pot Pewter Pringle\s/,
       /^Gold · Complicity Cup\s/,
       /^Gold · Jubilee Bowl\s/,
-      /^Bronze · Mug Metal Machin Trophy\s/,
     ],
     { useInnerText: true },
   );
