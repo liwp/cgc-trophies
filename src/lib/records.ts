@@ -5,7 +5,7 @@ import type {
   RecordCategory,
   RecordRule,
 } from "../types";
-import { formatClubRecordValue } from "./recordDisplay";
+import { formatClubRecordValue, NO_CLAIM } from "./recordDisplay";
 
 /** Filed under the club, launched at its site, declared and completed. */
 export function isEligible(flight: Flight): boolean {
@@ -94,19 +94,19 @@ export function findCandidates(
     .sort((a, b) => a.date.getTime() - b.date.getTime());
   const candidates: CandidateRecord[] = [];
   for (const category of categories) {
-    const since = category.record.date;
-    let current = category.record.value;
+    const since = category.record?.date;
+    let current = category.record?.value;
     const bestByDay = new Map<string, { flight: Flight; value: number }>();
     for (const flight of eligible) {
       const day = isoDay(flight.date);
-      if (day <= since) continue;
+      if (since !== undefined && day <= since) continue;
       const value = recordValue(category.rule, flight);
       if (value === null) continue;
       const best = bestByDay.get(day);
       if (!best || value > best.value) bestByDay.set(day, { flight, value });
     }
     for (const { flight, value } of bestByDay.values()) {
-      if (value <= current + RECORD_MARGIN) continue;
+      if (current !== undefined && value <= current + RECORD_MARGIN) continue;
       candidates.push({ category, flight, value, beats: current });
       current = value;
     }
@@ -116,5 +116,6 @@ export function findCandidates(
 
 /** A category's current record as shown on the records page. */
 export function formatRecordValue(category: RecordCategory): string {
-  return formatClubRecordValue(category.rule, category.record);
+  const { rule, record } = category;
+  return record ? formatClubRecordValue(rule, record) : NO_CLAIM;
 }
