@@ -3,6 +3,7 @@ import { useSearchParams } from "react-router-dom";
 import useSWR from "swr";
 import config from "trophies-config";
 import { fetchFlights } from "./fetchFlights";
+import { usePageHistory, withParams } from "./pageHistory";
 import { type SeasonFlights, selectSeasonFlights } from "./results";
 import { currentSeason } from "./season";
 
@@ -17,7 +18,8 @@ export type FlightsState =
  * can memoise work on them.
  */
 function useFlights(): FlightsState {
-  const [searchParams, setSearchParams] = useSearchParams();
+  const [searchParams] = useSearchParams();
+  const go = usePageHistory();
   let season = parseInt(searchParams.get("season") ?? "", 10);
   if (Number.isNaN(season)) {
     season = currentSeason();
@@ -25,16 +27,13 @@ function useFlights(): FlightsState {
 
   useEffect(() => {
     if (Number.isNaN(parseInt(searchParams.get("season") ?? "", 10))) {
-      setSearchParams(
-        (prev) => {
-          const next = new URLSearchParams(prev);
-          next.set("season", String(season));
-          return next;
-        },
-        { replace: true },
+      // Only fills in the URL: the same page, so the same rows.
+      go(
+        "keep-rows",
+        withParams((p) => p.set("season", String(season))),
       );
     }
-  }, [searchParams, setSearchParams, season]);
+  }, [searchParams, go, season]);
 
   const [startYear, endYear] = [season - 1, season + 1];
   const { data, error } = useSWR(["flights", startYear, endYear], () =>
