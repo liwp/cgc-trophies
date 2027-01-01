@@ -1,3 +1,5 @@
+import type { Flight } from "../types";
+import { pilotStandings, sharedPositions } from "./positions";
 import type { TrophyResults } from "./results";
 
 /** A podium place: gold, silver or bronze. */
@@ -20,9 +22,11 @@ export const placeName: Record<Place, "Gold" | "Silver" | "Bronze"> = {
 
 /**
  * Each flight's podium places, by flight id, best place first (ties keep the
- * trophies' order). A place is the position in a trophy's results, as the
- * trophy pages number them. On a ladder every flight counting towards a
- * top-three total gets that total's place. Excluded flights get nothing.
+ * trophies' order). A place is the position the trophy pages show: on a
+ * flight trophy, each pilot's best flight in the pilot standings (a pilot's
+ * other flights get nothing); on a ladder, every flight counting towards a
+ * top-three total. Ties share a place, so two flights can take silver and
+ * then there's no bronze. Excluded flights get nothing.
  */
 export function podiumPlaces(
   evaluated: TrophyResults[],
@@ -32,20 +36,27 @@ export function podiumPlaces(
     places.set(flightId, [...(places.get(flightId) ?? []), podium]);
 
   for (const e of evaluated) {
-    // Each podium result's flights: the flight itself, or a ladder total's.
-    const podiumFlights =
+    // Each result's position and the flights it places: the pilot's best
+    // flight, or a ladder total's flights.
+    const placed: { position: number; flights: Flight[] }[] =
       e.type === "flight"
-        ? e.results.slice(0, 3).map((flight) => [flight])
-        : e.results.slice(0, 3).map((result) => result.flights);
-    podiumFlights.forEach((flights, i) => {
+        ? pilotStandings(e.results).map((s) => ({
+            position: s.position,
+            flights: [s.best],
+          }))
+        : sharedPositions(e.results.map((r) => r.totalScore)).map(
+            (position, i) => ({ position, flights: e.results[i].flights }),
+          );
+    for (const { position, flights } of placed) {
+      if (position > 3) continue;
       const podium = {
-        place: (i + 1) as Place,
+        place: position as Place,
         trophyId: e.trophy.id,
         trophyName: e.trophy.name,
         trophySummary: e.trophy.summary,
       };
       for (const flight of flights) add(flight.id, podium);
-    });
+    }
   }
   // A stable sort, so equal places stay in the trophies' order.
   for (const podiums of places.values())

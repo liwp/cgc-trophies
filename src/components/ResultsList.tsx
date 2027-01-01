@@ -1,20 +1,21 @@
-import { uniqBy } from "lodash";
-import { useState } from "react";
+import type { ReactNode } from "react";
 import { formatDate } from "../lib/formatDate";
+import {
+  type OtherFlight,
+  pilotStandings,
+  type Standing,
+} from "../lib/positions";
 import { formatScore } from "../lib/results";
 import { flightCopyData, formatPilotName } from "../lib/trophyCopyData";
 import TURNPOINTS from "../lib/turnpoints";
+import { useExpanded } from "../lib/useExpanded";
 import type { ScoredFlight } from "../types";
 import CopyButton from "./CopyButton";
+import ExpandButton from "./ExpandButton";
 import FlightLinks from "./FlightLinks";
 import HeightLossWarning from "./HeightLossWarning";
 import Th from "./Th";
-import Toggle from "./Toggle";
 import Tooltip from "./Tooltip";
-
-const Score = ({ value, unit }: { value: number; unit: string }) => (
-  <span>{formatScore({ value, unit })}</span>
-);
 
 const Task = ({
   task,
@@ -22,104 +23,245 @@ const Task = ({
   task: { start: string; turnpoints: string[]; finish: string };
 }) => {
   const tps = [task.start, ...task.turnpoints, task.finish];
-  const fullNames = tps
-    .map((tp) => TURNPOINTS[tp]?.name || tp)
-    .join(" \u2013 ");
+  const fullNames = tps.map((tp) => TURNPOINTS[tp]?.name || tp).join(" – ");
 
   return (
     <Tooltip text={fullNames}>
-      <span>{tps.join(" \u2013 ")}</span>
+      <span>{tps.join(" – ")}</span>
     </Tooltip>
   );
 };
 
-const Result = ({ result, rank }: { result: ScoredFlight; rank: number }) => {
-  const {
-    date,
-    id,
-    pilot,
-    score: { unit, value },
-    task,
-  } = result;
-
-  return (
-    <tr className={rank === 1 ? "bg-cambridge-light" : ""}>
-      <td className="px-4 py-3 text-gray-700">{formatPilotName(pilot)}</td>
-      <td className="px-4 py-3 text-gray-500">{formatDate(date)}</td>
-      <td className="px-4 py-3 text-gray-700">
-        <Score value={value} unit={unit} />
-      </td>
-      <td className="px-4 py-3 text-gray-500">
-        <Task task={task} />
-      </td>
-      <td className="px-4 py-3">
-        <div className="inline-flex items-center gap-1">
-          <FlightLinks flightId={id} />
-          {rank === 1 && <CopyButton data={flightCopyData(result)} />}
-          {rank === 1 && (
-            <HeightLossWarning
-              flightId={id}
-              reportedHeightLoss={task.heightLoss}
-            />
-          )}
-        </div>
-      </td>
-    </tr>
-  );
+/** 1st, 2nd, 3rd, 4th… 11th, 12th, 13th, 21st. */
+const ordinal = (n: number) => {
+  const teen = n % 100 >= 11 && n % 100 <= 13;
+  const suffix = teen ? "th" : (["th", "st", "nd", "rd"][n % 10] ?? "th");
+  return `${n}${suffix}`;
 };
 
-/** A result as a card, for phones. */
-const ResultCard = ({
-  result,
-  rank,
+/**
+ * Where a pilot's other flight would finish if it were their best: bracketed
+ * and muted, as it's a what-if, not a standing.
+ */
+const WouldBe = ({ other }: { other: OtherFlight }) => (
+  <span
+    className="tabular-nums"
+    title={`Would be ${ordinal(other.wouldBe)} as the pilot's best`}
+  >
+    <span aria-hidden>({other.wouldBe})</span>
+    <span className="sr-only">
+      would be {ordinal(other.wouldBe)} as the pilot's best
+    </span>
+  </span>
+);
+
+/** The flight's links, and for a winner its copy button and height check. */
+const Links = ({
+  flight,
+  winner,
 }: {
-  result: ScoredFlight;
-  rank: number;
-}) => {
-  const {
-    date,
-    id,
-    pilot,
-    score: { unit, value },
-    task,
-  } = result;
+  flight: ScoredFlight;
+  winner: boolean;
+}) => (
+  // A link or button here does its own thing, not fold the row too.
+  // biome-ignore lint/a11y/useKeyWithClickEvents: only stops clicks reaching the row
+  // biome-ignore lint/a11y/noStaticElementInteractions: as above
+  <div
+    className="inline-flex items-center gap-1"
+    onClick={(e) => e.stopPropagation()}
+  >
+    <FlightLinks flightId={flight.id} />
+    {winner && <CopyButton data={flightCopyData(flight)} />}
+    {winner && (
+      <HeightLossWarning
+        flightId={flight.id}
+        reportedHeightLoss={flight.task.heightLoss}
+      />
+    )}
+  </div>
+);
 
+/** A pilot's count of other flights, beside their name. */
+const More = ({ count }: { count: number }) =>
+  count > 0 ? (
+    <span className="ml-1.5 text-xs text-gray-400 tabular-nums">+{count}</span>
+  ) : null;
+
+/**
+ * A row's place and, when the pilot has other flights, the chevron that
+ * folds them out.
+ */
+const Rank = ({
+  standing,
+  expanded,
+  toggle,
+}: {
+  standing: Standing;
+  expanded: boolean;
+  toggle: () => void;
+}) => (
+  <span className="flex items-center gap-1.5 tabular-nums">
+    {standing.others.length > 0 ? (
+      <ExpandButton
+        expanded={expanded}
+        onToggle={toggle}
+        label={`Other flights by ${formatPilotName(standing.best.pilot)}`}
+      />
+    ) : (
+      <span className="w-4 shrink-0" />
+    )}
+    {standing.position}
+  </span>
+);
+
+const cell = "px-4 py-3";
+
+/** A pilot's standing: their best flight, and their other flights folded under it. */
+const StandingRows = ({ standing }: { standing: Standing }) => {
+  const { best, position, others } = standing;
+  const [expanded, toggle] = useExpanded(`result:${best.pilot}`);
+  const winner = position === 1;
+  const expandable = others.length > 0;
   return (
-    <li
-      className={`flex flex-col gap-0.5 border-t border-gray-100 px-3 py-2.5 ${rank === 1 ? "bg-cambridge-light" : ""}`}
-    >
-      <div className="flex items-baseline justify-between gap-2">
-        <span className="text-gray-900">{formatPilotName(pilot)}</span>
-        <span className="font-semibold whitespace-nowrap text-gray-700">
-          <Score value={value} unit={unit} />
-        </span>
-      </div>
-      <div className="text-xs text-gray-500">
-        <Task task={task} />
-      </div>
-      <div className="flex items-center justify-between gap-2 text-xs text-gray-500">
-        {formatDate(date)}
-        <div className="inline-flex items-center gap-1">
-          <FlightLinks flightId={id} />
-          {rank === 1 && <CopyButton data={flightCopyData(result)} />}
-          {rank === 1 && (
-            <HeightLossWarning
-              flightId={id}
-              reportedHeightLoss={task.heightLoss}
-            />
-          )}
-        </div>
-      </div>
-    </li>
+    <>
+      <tr
+        className={`${winner ? "bg-cambridge-light" : ""} ${
+          expandable ? "cursor-pointer hover:bg-gray-50 transition-colors" : ""
+        }`}
+        onClick={expandable ? toggle : undefined}
+      >
+        <td className={`${cell} text-gray-500`}>
+          <Rank standing={standing} expanded={expanded} toggle={toggle} />
+        </td>
+        <td className={`${cell} text-gray-700`}>
+          {formatPilotName(best.pilot)}
+          <More count={others.length} />
+        </td>
+        <td className={`${cell} text-gray-500`}>{formatDate(best.date)}</td>
+        <td className={`${cell} whitespace-nowrap text-gray-700`}>
+          {formatScore(best.score)}
+        </td>
+        <td className={`${cell} text-gray-500`}>
+          <Task task={best.task} />
+        </td>
+        <td className={cell}>
+          <Links flight={best} winner={winner} />
+        </td>
+      </tr>
+      {expanded &&
+        others.map((other) => (
+          <tr key={other.flight.id} className="bg-gray-50 text-gray-400">
+            <td className={`${cell} pl-10`}>
+              <WouldBe other={other} />
+            </td>
+            <td className={cell}>
+              <span className="sr-only">
+                {formatPilotName(other.flight.pilot)}
+              </span>
+            </td>
+            <td className={cell}>{formatDate(other.flight.date)}</td>
+            <td className={`${cell} whitespace-nowrap`}>
+              {formatScore(other.flight.score)}
+            </td>
+            <td className={cell}>
+              <Task task={other.flight.task} />
+            </td>
+            <td className={cell}>
+              <Links flight={other.flight} winner={false} />
+            </td>
+          </tr>
+        ))}
+    </>
   );
 };
 
+/** A flight as a card's lines, for phones. */
+const CardLines = ({
+  flight,
+  name,
+  winner,
+}: {
+  flight: ScoredFlight;
+  name: ReactNode;
+  winner: boolean;
+}) => (
+  <>
+    <div className="flex items-baseline justify-between gap-2">
+      <span className="min-w-0">{name}</span>
+      <span className="font-semibold whitespace-nowrap">
+        {formatScore(flight.score)}
+      </span>
+    </div>
+    <div className="text-xs">
+      <Task task={flight.task} />
+    </div>
+    <div className="flex items-center justify-between gap-2 text-xs">
+      {formatDate(flight.date)}
+      <Links flight={flight} winner={winner} />
+    </div>
+  </>
+);
+
+/** A pilot's standing as cards, for phones. */
+const StandingCards = ({ standing }: { standing: Standing }) => {
+  const { best, position, others } = standing;
+  const [expanded, toggle] = useExpanded(`result:${best.pilot}`);
+  const winner = position === 1;
+  const expandable = others.length > 0;
+  return (
+    <>
+      {/* biome-ignore lint/a11y/useKeyWithClickEvents: the chevron is the keyboard way in */}
+      <li
+        className={`flex flex-col gap-0.5 border-t border-gray-100 px-3 py-2.5 text-gray-500 ${
+          winner ? "bg-cambridge-light" : ""
+        } ${expandable ? "cursor-pointer" : ""}`}
+        onClick={expandable ? toggle : undefined}
+      >
+        <CardLines
+          flight={best}
+          winner={winner}
+          name={
+            <span className="flex items-baseline gap-1.5 text-gray-900">
+              <Rank standing={standing} expanded={expanded} toggle={toggle} />
+              <span className="truncate">{formatPilotName(best.pilot)}</span>
+              <More count={others.length} />
+            </span>
+          }
+        />
+      </li>
+      {expanded &&
+        others.map((other) => (
+          <li
+            key={other.flight.id}
+            className="flex flex-col gap-0.5 border-t border-gray-100 bg-gray-50 py-2.5 pr-3 pl-9 text-gray-400"
+          >
+            <CardLines
+              flight={other.flight}
+              winner={false}
+              name={
+                <span className="flex items-baseline gap-1.5">
+                  <WouldBe other={other} />
+                  <span className="sr-only">
+                    {formatPilotName(other.flight.pilot)}
+                  </span>
+                </span>
+              }
+            />
+          </li>
+        ))}
+    </>
+  );
+};
+
+/**
+ * A flight trophy's results as pilot standings: each pilot's best flight,
+ * numbered (ties share a place), with their other flights folding out under
+ * it, each showing where it would finish as their best.
+ */
 const ResultsList = ({ results }: { results: ScoredFlight[] }) => {
-  const [unique, setUnique] = useState(true);
+  const standings = pilotStandings(results);
 
-  const filtered = unique ? uniqBy(results, "pilot") : results;
-
-  if (filtered.length === 0) {
+  if (standings.length === 0) {
     return (
       <div className="py-8 text-center text-gray-400 italic">
         No qualifying flights
@@ -129,19 +271,11 @@ const ResultsList = ({ results }: { results: ScoredFlight[] }) => {
 
   return (
     <div>
-      <div className="px-3 py-3">
-        <Toggle
-          id="unique"
-          checked={unique}
-          label="One flight per pilot?"
-          onChange={() => setUnique(!unique)}
-        />
-      </div>
-
       <div className="hidden overflow-x-auto sm:block">
         <table className="w-full table-auto border-collapse">
           <thead>
             <tr className="border-b border-gray-200 bg-gray-50">
+              <Th>Rank</Th>
               <Th>Pilot</Th>
               <Th>Date</Th>
               <Th>Score</Th>
@@ -150,15 +284,15 @@ const ResultsList = ({ results }: { results: ScoredFlight[] }) => {
             </tr>
           </thead>
           <tbody>
-            {filtered.map((result, i) => (
-              <Result key={result.id} result={result} rank={i + 1} />
+            {standings.map((standing) => (
+              <StandingRows key={standing.best.id} standing={standing} />
             ))}
           </tbody>
         </table>
       </div>
       <ul className="sm:hidden">
-        {filtered.map((result, i) => (
-          <ResultCard key={result.id} result={result} rank={i + 1} />
+        {standings.map((standing) => (
+          <StandingCards key={standing.best.id} standing={standing} />
         ))}
       </ul>
     </div>

@@ -331,3 +331,90 @@ test.describe("a trophy's row on a phone @touch", () => {
     ).toBeVisible();
   });
 });
+
+test.describe("a flight trophy's standings", () => {
+  const MMM = "/trophy/8?season=2024";
+  const table = (page: Page) => page.getByRole("table");
+  const rows = (page: Page) => table(page).locator("tbody tr");
+  const open = async (page: Page) => {
+    await page.goto(MMM);
+    await expect(
+      page.getByRole("heading", { name: "Mug Metal Machin Trophy" }),
+    ).toBeVisible();
+  };
+
+  test("number each pilot's best flight, one row per pilot", async ({
+    page,
+  }) => {
+    await open(page);
+    await expect(table(page).getByRole("columnheader").first()).toHaveText(
+      "Rank",
+    );
+    await expect(rows(page).first()).toContainText(/^\s*1\s*Alex Holswilder/);
+    await expect(rows(page).nth(1)).toContainText(/^\s*2\s*James Alexander/);
+    // No pilot twice, and no toggle to hide repeats.
+    const pilots = await rows(page).locator("td:nth-child(2)").allInnerTexts();
+    const names = pilots.map((p) => p.replace(/\+\d+$/, "").trim());
+    expect(new Set(names).size).toBe(names.length);
+    await expect(page.getByText("One flight per pilot?")).toHaveCount(0);
+  });
+
+  test("a pilot's other flights fold out, each with where it would finish", async ({
+    page,
+  }) => {
+    await open(page);
+    const alex = rows(page).first();
+    const expand = alex.getByRole("button", {
+      name: "Other flights by Alex Holswilder",
+    });
+    await expect(alex).toContainText("+9");
+    await expect(rows(page)).toHaveCount(await rows(page).count());
+    const before = await rows(page).count();
+
+    // Anywhere on the row opens it.
+    await alex.getByText("680.0 km").click();
+    await expect(expand).toHaveAttribute("aria-expanded", "true");
+    await expect(rows(page)).toHaveCount(before + 9);
+    const first = rows(page).nth(1);
+    await expect(first).toContainText(/^\s*\(\d+\)/);
+    await expect(first).toContainText(
+      /would be \d+(st|nd|rd|th) as the pilot's best/,
+    );
+
+    // A link in the row does its own thing, not fold it.
+    await alex.getByRole("link", { name: "BGA Ladder" }).click({
+      modifiers: ["ControlOrMeta"],
+    });
+    await expect(expand).toHaveAttribute("aria-expanded", "true");
+
+    await expand.click();
+    await expect(rows(page)).toHaveCount(before);
+  });
+
+  test("a pilot with one flight has nothing to fold out", async ({ page }) => {
+    await open(page);
+    const single = rows(page).filter({ hasNotText: /\+\d+/ }).first();
+    await expect(
+      single.getByRole("button", { name: /^Other flights by/ }),
+    ).toHaveCount(0);
+  });
+
+  test("on a phone, the standings fold out as cards", async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 740 });
+    await open(page);
+    const cards = page.locator("ul.sm\\:hidden > li");
+    const before = await cards.count();
+    await expect(cards.first()).toContainText("Alex Holswilder");
+    await cards.first().getByText("680.0 km").click();
+    await expect(cards).toHaveCount(before + 9);
+    await expect(cards.nth(1)).toContainText(/\(\d+\)/);
+  });
+});
+
+test("a ladder trophy still numbers its results", async ({ page }) => {
+  await page.goto("/?season=2024");
+  await page.getByRole("link", { name: "Pot Pewter Pringle" }).click();
+  const rows = page.getByRole("table").locator("tbody tr");
+  await expect(rows.first()).toContainText(/^\s*1\s*Alex Holswilder/);
+  await expect(rows.nth(1)).toContainText(/^\s*2\s*Peter Baker/);
+});
