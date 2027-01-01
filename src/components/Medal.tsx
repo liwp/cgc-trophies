@@ -1,7 +1,7 @@
 import { Medal } from "lucide-react";
+import { createContext, type ReactNode, useContext } from "react";
 import { type Place, type Podium, placeName } from "../lib/medals";
 import type { Flight } from "../types";
-import { useFlightDetails } from "./FlightDetails";
 import Tip from "./Tip";
 
 const colour: Record<Place, string> = {
@@ -9,6 +9,28 @@ const colour: Record<Place, string> = {
   2: "text-gray-400",
   3: "text-orange-700",
 };
+
+type SeasonPodiums = {
+  /** Each flight id's trophy podium places, best first (see seasonResults). */
+  podiums: Map<string, Podium[]>;
+  /** The season the places are for, for links to its trophy pages. */
+  season: number;
+};
+
+const PodiumsContext = createContext<SeasonPodiums>({
+  podiums: new Map(),
+  season: 0,
+});
+
+/** Gives the medals and the flight pop-up inside the season's podium places. */
+export const PodiumsProvider = ({
+  children,
+  ...value
+}: SeasonPodiums & { children: ReactNode }) => (
+  <PodiumsContext.Provider value={value}>{children}</PodiumsContext.Provider>
+);
+
+export const usePodiums = () => useContext(PodiumsContext);
 
 /** A gold, silver or bronze medal; decorative, so name it alongside. */
 export const MedalIcon = ({
@@ -29,7 +51,7 @@ export const podiumText = ({ place, trophyName }: Podium) =>
  * flight on no podium.
  */
 export const RowMedal = ({ flight }: { flight: Flight }) => {
-  const { podiums } = useFlightDetails();
+  const { podiums } = usePodiums();
   const places = podiums.get(flight.id) ?? [];
   if (places.length === 0) return null;
   return (
