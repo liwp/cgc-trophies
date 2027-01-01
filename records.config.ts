@@ -235,6 +235,16 @@ const categories: RecordCategory[] = [
       },
     ],
   },
+  // A club category: the BGA has no 600 km O/R. Unclaimed in the 2023 document,
+  // and no ladder flight up to the 2026 season qualifies.
+  {
+    id: "fastest-600-or",
+    label: "Fastest 600 km O/R",
+    code: "600km O/R",
+    group: "out-and-return",
+    rule: speed("out-and-return", 600),
+    superseded: [],
+  },
   {
     id: "fastest-500-triangle",
     label: "Fastest 500 km triangle",

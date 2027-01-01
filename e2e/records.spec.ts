@@ -50,6 +50,15 @@ test("a task code that is its full name has no tooltip", async ({ page }) => {
   ).toBeVisible();
 });
 
+test("an unclaimed category shows no claim", async ({ page }) => {
+  await page.goto("/records");
+  const row = recordFor(page, "600km O/R");
+  await expect(row).toContainText("No claim");
+  await expect(row.getByRole("link")).toHaveCount(0);
+  await page.setViewportSize(PHONE);
+  await expect(recordFor(page, "Fastest 600 km O/R")).toContainText("No claim");
+});
+
 test("a route shows turnpoint codes on one line", async ({ page }) => {
   await page.goto("/records");
   await expect(recordFor(page, "600km △")).toContainText("TAL – BLW", {
