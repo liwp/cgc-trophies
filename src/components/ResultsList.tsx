@@ -279,15 +279,29 @@ const ResultsList = ({ results }: { results: ScoredFlight[] }) => {
   return (
     <div>
       <div className="hidden overflow-x-auto sm:block">
-        <table className="w-full table-auto border-collapse">
+        {/* Fixed columns, sized to the widest content in the data, so opening a
+            pilot's flights never moves them; Pilot takes the rest. Below its
+            minimum width the card scrolls rather than rows wrapping. */}
+        <table className="w-full min-w-[59rem] table-fixed border-collapse">
           <thead>
             <tr className="border-b border-gray-200 bg-gray-50">
-              <Th tight>Rank</Th>
+              {/* Room for a folded-out "(123)". */}
+              <Th tight width="w-24">
+                Rank
+              </Th>
               <Th tight>Pilot</Th>
-              <Th tight>Date</Th>
-              <Th tight>Score</Th>
-              <Th tight>Task</Th>
-              <Th tight>Links</Th>
+              <Th tight width="w-28">
+                Date
+              </Th>
+              <Th tight width="w-28">
+                Score
+              </Th>
+              <Th tight width="w-84">
+                Task
+              </Th>
+              <Th tight width="w-24">
+                Links
+              </Th>
             </tr>
           </thead>
           <tbody>
