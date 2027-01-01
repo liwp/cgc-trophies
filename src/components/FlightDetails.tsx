@@ -5,21 +5,19 @@ import {
   useContext,
   useEffect,
   useId,
-  useMemo,
   useRef,
 } from "react";
-import { Link, useLocation, useSearchParams } from "react-router";
-import { FROM_PARAM, stepsFrom } from "../lib/flightLists";
+import { Link } from "react-router";
+import { type Steps, useFlightPopup } from "../lib/flightPopup";
 import { formatDate } from "../lib/formatDate";
 import { type Podium, placeName } from "../lib/medals";
-import { usePageHistory } from "../lib/pageHistory";
 import { formatScore } from "../lib/results";
 import { hasSpeed, isCompletedTask } from "../lib/stats";
 import { formatPilotName } from "../lib/trophyCopyData";
 import type { Flight } from "../types";
 import { LadderLink } from "./FlightLinks";
 import { kph, PenaltyWarning } from "./FlightRow";
-import { MedalIcon } from "./Medal";
+import { MedalIcon, usePodiums } from "./Medal";
 
 type FlightDetailsContext = {
   /**
@@ -27,22 +25,9 @@ type FlightDetailsContext = {
    * from, lets the pop-up step through that list.
    */
   open: (flight: Flight, from?: string) => void;
-  /** The pop-up's lists of flights by key, to step through. */
-  lists: Map<string, Flight[]>;
-  /** Each flight id's trophy podium places, best first. */
-  podiums: Map<string, Podium[]>;
-  /** The season the places are for, for links to its trophy pages. */
-  season: number;
 };
 
-const Context = createContext<FlightDetailsContext>({
-  open: () => {},
-  lists: new Map(),
-  podiums: new Map(),
-  season: 0,
-});
-
-export const useFlightDetails = () => useContext(Context);
+const Context = createContext<FlightDetailsContext>({ open: () => {} });
 
 /** The list of flights the components inside belong to, by its key. */
 const ListContext = createContext<string | undefined>(undefined);
@@ -89,14 +74,6 @@ const Detail = ({
   </div>
 );
 
-/** The pop-up's way through its list: where it is, and a step either way. */
-type Steps = {
-  index: number;
-  total: number;
-  previous?: () => void;
-  next?: () => void;
-};
-
 const StepButton = ({
   label,
   onClick,
@@ -133,20 +110,25 @@ const Stepper = ({ steps }: { steps: Steps }) => (
   </div>
 );
 
-const Details = ({
+/** A flight's details, as the pop-up shows them; it only draws. */
+export const Details = ({
   flight,
+  podiums,
+  season,
   headingId,
   onClose,
   steps,
 }: {
   flight: Flight;
+  /** The flight's podium places, best first. */
+  podiums: Podium[];
+  /** The season of those places, for links to its trophy pages. */
+  season: number;
   headingId: string;
   onClose: () => void;
   steps?: Steps;
 }) => {
   const { glider, task } = flight;
-  const { season, podiums: places } = useContext(Context);
-  const podiums = places.get(flight.id) ?? [];
   return (
     <div className="flex flex-col gap-4 p-4 sm:p-5">
       <div className="flex items-start justify-between gap-3">
@@ -227,9 +209,6 @@ const Details = ({
   );
 };
 
-/** The query parameter naming the flight whose pop-up is open. */
-export const FLIGHT_PARAM = "flight";
-
 /**
  * Gives the stats tables a way to open a flight's details, and shows them in
  * one pop-up: a sheet along the bottom of a phone, a dialog in the middle of
@@ -246,67 +225,24 @@ export const FLIGHT_PARAM = "flight";
 export const FlightDetailsProvider = ({
   flights,
   lists,
-  podiums,
-  season,
   children,
 }: {
   /** Every flight the pop-up could show, to find the URL's one by id. */
   flights: Flight[];
   /** The page's lists of flights by key, to step through (see flightLists). */
   lists: Map<string, Flight[]>;
-  podiums: Map<string, Podium[]>;
-  season: number;
   children: ReactNode;
 }) => {
-  const [params] = useSearchParams();
-  const location = useLocation();
-  const go = usePageHistory();
-  const byId = useMemo(() => new Map(flights.map((f) => [f.id, f])), [flights]);
-  const shown = byId.get(params.get(FLIGHT_PARAM) ?? "");
-  // The flight last shown, kept after closing so the sheet slides away with
-  // its content.
-  const lastRef = useRef<Flight | undefined>(undefined);
-  if (shown) lastRef.current = shown;
-  const flight = shown ?? lastRef.current;
+  const popup = useFlightPopup(flights, lists);
+  const { shown, flight, steps } = popup;
+  const { podiums, season } = usePodiums();
   const dialogRef = useRef<HTMLDialogElement>(null);
   const openerRef = useRef<HTMLElement | null>(null);
   const headingId = useId();
 
-  /** This page's URL with the pop-up's flight and list set, or removed. */
-  const withFlight = (id: string | null, from?: string) => {
-    const next = new URLSearchParams(params);
-    if (id) next.set(FLIGHT_PARAM, id);
-    else next.delete(FLIGHT_PARAM);
-    if (id && from) next.set(FROM_PARAM, from);
-    else next.delete(FROM_PARAM);
-    const search = next.toString();
-    return `${location.pathname}${search && `?${search}`}`;
-  };
-
   const open = (f: Flight, from?: string) => {
     openerRef.current = document.activeElement as HTMLElement | null;
-    go("open-flight", withFlight(f.id, from));
-  };
-
-  // The list it was opened from, if the flight is still in it.
-  const from = params.get(FROM_PARAM) ?? undefined;
-  const list = from ? lists.get(from) : undefined;
-  const found = shown && stepsFrom(list, shown.id);
-  // A step goes from the flight in the URL now, not as of the last render:
-  // React Router applies navigations a moment late, so a quick second press
-  // would otherwise repeat the first. It replaces this entry, keeping its
-  // state (expanded rows, and how it was opened), so Back still closes the
-  // pop-up in one go.
-  const step = (direction: "previous" | "next") => () => {
-    const id = new URLSearchParams(window.location.search).get(FLIGHT_PARAM);
-    const to = stepsFrom(list, id ?? "")?.[direction];
-    if (to) go("keep-rows", withFlight(to.id, from));
-  };
-  const steps = found && {
-    index: found.index,
-    total: found.total,
-    previous: found.previous && step("previous"),
-    next: found.next && step("next"),
+    popup.open(f, from);
   };
   const close = () => dialogRef.current?.close();
 
@@ -326,15 +262,14 @@ export const FlightDetailsProvider = ({
   }, [shown]);
 
   // Closed from within (Close, the backdrop, Esc): take the flight out of the
-  // URL. Back undoes the push that opened it, so Forward can reopen it; a
-  // visit that started on the pop-up's link has nothing to go back to here.
+  // URL, and hand focus back to what opened it.
   const onClose = () => {
-    if (shown) go("close-flight", withFlight(null));
+    popup.close();
     openerRef.current?.focus();
   };
 
   return (
-    <Context.Provider value={{ open, lists, podiums, season }}>
+    <Context.Provider value={{ open }}>
       {children}
       <dialog
         ref={dialogRef}
@@ -375,9 +310,11 @@ export const FlightDetailsProvider = ({
         {flight && (
           <Details
             flight={flight}
+            podiums={podiums.get(flight.id) ?? []}
+            season={season}
             headingId={headingId}
             onClose={close}
-            steps={shown ? steps || undefined : undefined}
+            steps={shown ? steps : undefined}
           />
         )}
       </dialog>
