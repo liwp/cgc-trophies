@@ -1,6 +1,7 @@
 import CONFIG from "trophies-config";
 import type {
   CandidateRecord,
+  ExcludedFlights,
   Flight,
   RecordCategory,
   RecordRule,
@@ -83,14 +84,16 @@ const isoDay = (date: Date) => date.toISOString().slice(0, 10);
  * the time (oldest first, so later ones supersede earlier ones). Under FAI SC3,
  * a new record must beat the standing one by RECORD_MARGIN, and of the claims
  * on one day only the best counts (3.1.10). An empty category is filled by the
- * first qualifying flight.
+ * first qualifying flight. Excluded flights (id to reason) are skipped, so
+ * the next-best flight can take their place.
  */
 export function findCandidates(
   categories: RecordCategory[],
   flights: Flight[],
+  excluded: ExcludedFlights = {},
 ): CandidateRecord[] {
   const eligible = flights
-    .filter(isEligible)
+    .filter((f) => isEligible(f) && !excluded[f.id])
     .sort((a, b) => a.date.getTime() - b.date.getTime());
   const candidates: CandidateRecord[] = [];
   for (const category of categories) {
@@ -112,6 +115,22 @@ export function findCandidates(
     }
   }
   return candidates;
+}
+
+/**
+ * The excluded flights that would have been candidates without their
+ * exclusion, each with why it was excluded, so a review can see what was
+ * left out.
+ */
+export function excludedCandidates(
+  categories: RecordCategory[],
+  flights: Flight[],
+  excluded: ExcludedFlights,
+): (CandidateRecord & { reason: string })[] {
+  return findCandidates(categories, flights).flatMap((candidate) => {
+    const reason = excluded[candidate.flight.id];
+    return reason ? [{ ...candidate, reason }] : [];
+  });
 }
 
 /** A category's current record as shown on the records page. */

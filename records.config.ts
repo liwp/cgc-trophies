@@ -13,7 +13,12 @@
  * Candidate new records come from
  * `scripts/club-records.ts`, which never edits this file; update it by hand.
  */
-import type { ClubRecord, RecordCategory, RecordRule } from "./src/types";
+import type {
+  ClubRecord,
+  ExcludedFlights,
+  RecordCategory,
+  RecordRule,
+} from "./src/types";
 
 const triangle500: ClubRecord = {
   value: 116.6,
@@ -486,6 +491,15 @@ const categories: RecordCategory[] = [
     superseded: [],
   },
 ];
+
+/**
+ * Flights that don't count for club records, by ladder flight id, each with
+ * why. Records count any flight filed under the club on the BGA Ladder; this
+ * is for the exceptions a person knows about, e.g. a pilot who isn't a member
+ * (decided 2027-01-01). `scripts/club-records.ts` skips them, so the next-best
+ * flight can be a candidate, and lists those it skipped.
+ */
+export const excludedRecordFlights: ExcludedFlights = {};
 
 /**
  * The last season `scripts/club-records.ts` was run over and its candidates
