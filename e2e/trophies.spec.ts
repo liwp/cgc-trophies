@@ -418,3 +418,25 @@ test("a ladder trophy still numbers its results", async ({ page }) => {
   await expect(rows.first()).toContainText(/^\s*1\s*Alex Holswilder/);
   await expect(rows.nth(1)).toContainText(/^\s*2\s*Peter Baker/);
 });
+
+test("a flight trophy's rows stay one line on a laptop screen", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/trophy/8?season=2024");
+  const table = page.getByRole("table");
+  await expect(table.locator("tbody tr").first()).toBeVisible();
+  // Opened too: the folded-out rows carry longer tasks and wider places.
+  await table
+    .getByRole("button", { name: "Other flights by Markandy Beatty" })
+    .click();
+  const heights = await table
+    .locator("tbody tr")
+    .evaluateAll((rows) => rows.map((r) => r.getBoundingClientRect().height));
+  // A wrapped task or score makes a row about twice as tall.
+  expect(Math.max(...heights)).toBeLessThan(1.5 * Math.min(...heights));
+  const card = page.locator("div.overflow-x-auto:has(> table)");
+  expect(
+    await card.evaluate((el) => el.scrollWidth - el.clientWidth),
+  ).toBeLessThanOrEqual(0);
+});

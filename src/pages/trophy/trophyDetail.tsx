@@ -30,7 +30,9 @@ const TrophyPage = () => {
   const config = evaluated.trophy;
 
   return (
-    <PageLayout>
+    // Wide for a flight trophy, so its table fits each task on one line; a
+    // ladder's table has no tasks and looks sparse any wider.
+    <PageLayout wide={evaluated.type === "flight"}>
       <div className="flex flex-col gap-6">
         <TrophyNavBar trophyId={trophyId} season={season} />
 

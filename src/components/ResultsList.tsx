@@ -114,7 +114,8 @@ const Rank = ({
   </span>
 );
 
-const cell = "px-4 py-3";
+// A little tighter than the ladder table, so tasks fit on one line.
+const cell = "px-3 py-3";
 
 /** A pilot's standing: their best flight, and their other flights folded under it. */
 const StandingRows = ({ standing }: { standing: Standing }) => {
@@ -137,11 +138,14 @@ const StandingRows = ({ standing }: { standing: Standing }) => {
           {formatPilotName(best.pilot)}
           <More count={others.length} />
         </td>
-        <td className={`${cell} text-gray-500`}>{formatDate(best.date)}</td>
+        <td className={`${cell} whitespace-nowrap text-gray-500`}>
+          {formatDate(best.date)}
+        </td>
         <td className={`${cell} whitespace-nowrap text-gray-700`}>
           {formatScore(best.score)}
         </td>
-        <td className={`${cell} text-gray-500`}>
+        {/* One line, so rows stay one line; the table scrolls if it must. */}
+        <td className={`${cell} whitespace-nowrap text-gray-500`}>
           <Task task={best.task} />
         </td>
         <td className={cell}>
@@ -151,7 +155,8 @@ const StandingRows = ({ standing }: { standing: Standing }) => {
       {expanded &&
         others.map((other) => (
           <tr key={other.flight.id} className="bg-gray-50 text-gray-400">
-            <td className={`${cell} pl-10`}>
+            {/* Under the numbers above: padding, chevron and gap. */}
+            <td className={`${cell} pl-8.5`}>
               <WouldBe other={other} />
             </td>
             <td className={cell}>
@@ -159,11 +164,13 @@ const StandingRows = ({ standing }: { standing: Standing }) => {
                 {formatPilotName(other.flight.pilot)}
               </span>
             </td>
-            <td className={cell}>{formatDate(other.flight.date)}</td>
+            <td className={`${cell} whitespace-nowrap`}>
+              {formatDate(other.flight.date)}
+            </td>
             <td className={`${cell} whitespace-nowrap`}>
               {formatScore(other.flight.score)}
             </td>
-            <td className={cell}>
+            <td className={`${cell} whitespace-nowrap`}>
               <Task task={other.flight.task} />
             </td>
             <td className={cell}>
@@ -275,12 +282,12 @@ const ResultsList = ({ results }: { results: ScoredFlight[] }) => {
         <table className="w-full table-auto border-collapse">
           <thead>
             <tr className="border-b border-gray-200 bg-gray-50">
-              <Th>Rank</Th>
-              <Th>Pilot</Th>
-              <Th>Date</Th>
-              <Th>Score</Th>
-              <Th>Task</Th>
-              <Th>Links</Th>
+              <Th tight>Rank</Th>
+              <Th tight>Pilot</Th>
+              <Th tight>Date</Th>
+              <Th tight>Score</Th>
+              <Th tight>Task</Th>
+              <Th tight>Links</Th>
             </tr>
           </thead>
           <tbody>
