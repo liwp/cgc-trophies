@@ -10,12 +10,16 @@ import Season from "../components/Season";
 import Stats from "../components/Stats";
 import Th from "../components/Th";
 import TrophySummary from "../components/TrophySummary";
-import { evaluateTrophy, winnerName, winnerScore } from "../lib/results";
-import { resolveTrophies } from "../lib/trophyHistory";
+import {
+  seasonResults,
+  type TrophyResults,
+  winnerName,
+  winnerScore,
+} from "../lib/results";
 import useFlights from "../lib/useFlights";
 import type { Flight } from "../types";
 
-type Evaluated = ReturnType<typeof evaluateTrophy>;
+type Evaluated = TrophyResults;
 
 const TrophyName = ({
   evaluated: { trophy },
@@ -58,10 +62,7 @@ const TrophyList = ({
   season: number;
 }) => {
   const trophies = useMemo(
-    () =>
-      resolveTrophies(season).map((trophy) =>
-        evaluateTrophy(trophy, season, { flights, allFlights }),
-      ),
+    () => seasonResults(season, { flights, allFlights }).trophies,
     [season, flights, allFlights],
   );
 

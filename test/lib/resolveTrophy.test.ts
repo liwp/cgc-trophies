@@ -1,5 +1,5 @@
 import { trophyEval } from "../../src/lib/eval";
-import { resolveTrophy } from "../../src/lib/trophyHistory";
+import { resolveTrophy } from "../../src/lib/results";
 import type {
   Flight,
   FlightTrophy,

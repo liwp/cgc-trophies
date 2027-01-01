@@ -1,5 +1,4 @@
-import { evaluateTrophy } from "../../src/lib/results";
-import { resolveTrophy } from "../../src/lib/trophyHistory";
+import { evaluateTrophy, resolveTrophy } from "../../src/lib/results";
 import type { Flight, Trophy } from "../../src/types";
 import CONFIG from "../../trophies.config";
 
