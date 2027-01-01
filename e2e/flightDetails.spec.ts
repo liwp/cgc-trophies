@@ -824,3 +824,29 @@ test.describe("stepping through a list in the pop-up", () => {
     await expect(stepper(page).next).toHaveCount(0);
   });
 });
+
+test("stepping keeps the pop-up's top, and its arrows, where they are", async ({
+  page,
+}) => {
+  const rows = await topTaskFlights(page);
+  await rows
+    .nth(1)
+    .getByRole("button", { name: /^Flight details for / })
+    .click();
+  const dialog = page.getByRole("dialog");
+  await settled(page);
+  const next = dialog.getByRole("button", { name: "Next flight" });
+  const top = async () => (await dialog.boundingBox())?.y;
+  const arrow = async () => (await next.boundingBox())?.y;
+  const heights = new Set<number>();
+  const start = { top: await top(), arrow: await arrow() };
+  for (let i = 0; i < 6; i++) {
+    heights.add(Math.round((await dialog.boundingBox())?.height ?? 0));
+    await next.click();
+    await expect(dialog).toContainText(`${i + 2} of`);
+    expect(await top()).toBe(start.top);
+    expect(await arrow()).toBe(start.arrow);
+  }
+  // Only a test if the flights stepped through differ in height.
+  expect(heights.size).toBeGreaterThan(1);
+});
