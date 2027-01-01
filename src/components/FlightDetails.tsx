@@ -93,7 +93,6 @@ const Details = ({
           <button
             type="button"
             aria-label="Close"
-            data-autofocus
             className="text-gray-400 hover:text-gray-700"
             onClick={onClose}
           >
@@ -217,8 +216,10 @@ export const FlightDetailsProvider = ({
     if (shown && !dialog.open) {
       dialog.showModal();
       // Opening focuses the first control, and on the icons that would show
-      // their tooltips straight away: start on Close instead.
-      dialog.querySelector<HTMLElement>("[data-autofocus]")?.focus();
+      // their tooltips straight away; on Close, it draws a focus ring no
+      // mouse user asked for. Focus the pop-up itself: Tab then reaches its
+      // controls, ringed as usual, and Esc still closes it.
+      dialog.focus();
     } else if (!shown && dialog.open) dialog.close();
   }, [shown]);
 
@@ -239,6 +240,7 @@ export const FlightDetailsProvider = ({
       {/* biome-ignore lint/a11y/useKeyWithClickEvents: Esc is the keyboard way out */}
       <dialog
         ref={dialogRef}
+        tabIndex={-1}
         aria-labelledby={headingId}
         onClose={onClose}
         // A click on the backdrop lands on the dialog itself; one on its
@@ -252,7 +254,7 @@ export const FlightDetailsProvider = ({
         // until it has slid away. At rest it has no translate at all: any
         // would make it the frame its fixed tooltips are placed in. Not for
         // those who'd rather less motion.
-        className="m-auto max-h-[calc(100dvh-1rem)] w-full max-w-md overflow-y-auto rounded-xl bg-white p-0 shadow-[0_24px_64px_-12px_rgb(0_0_0/0.3)] backdrop:bg-gray-900/40 backdrop:opacity-0 open:backdrop:opacity-100 starting:open:backdrop:opacity-0 backdrop:transition-[opacity,overlay,display] backdrop:transition-discrete backdrop:duration-300 motion-reduce:backdrop:transition-none max-sm:mb-0 max-sm:max-w-none max-sm:rounded-b-none max-sm:translate-y-full max-sm:open:translate-none max-sm:starting:open:translate-y-full max-sm:transition-[translate,overlay,display] max-sm:transition-discrete max-sm:duration-300 max-sm:ease-out max-sm:motion-reduce:transition-none sm:translate-y-2 sm:scale-[0.98] sm:opacity-0 sm:open:translate-none sm:open:scale-none sm:open:opacity-100 sm:starting:open:translate-y-2 sm:starting:open:scale-[0.98] sm:starting:open:opacity-0 sm:transition-[opacity,translate,scale,overlay,display] sm:transition-discrete sm:duration-200 sm:ease-out sm:motion-reduce:transition-none"
+        className="m-auto outline-none max-h-[calc(100dvh-1rem)] w-full max-w-md overflow-y-auto rounded-xl bg-white p-0 shadow-[0_24px_64px_-12px_rgb(0_0_0/0.3)] backdrop:bg-gray-900/40 backdrop:opacity-0 open:backdrop:opacity-100 starting:open:backdrop:opacity-0 backdrop:transition-[opacity,overlay,display] backdrop:transition-discrete backdrop:duration-300 motion-reduce:backdrop:transition-none max-sm:mb-0 max-sm:max-w-none max-sm:rounded-b-none max-sm:translate-y-full max-sm:open:translate-none max-sm:starting:open:translate-y-full max-sm:transition-[translate,overlay,display] max-sm:transition-discrete max-sm:duration-300 max-sm:ease-out max-sm:motion-reduce:transition-none sm:translate-y-2 sm:scale-[0.98] sm:opacity-0 sm:open:translate-none sm:open:scale-none sm:open:opacity-100 sm:starting:open:translate-y-2 sm:starting:open:scale-[0.98] sm:starting:open:opacity-0 sm:transition-[opacity,translate,scale,overlay,display] sm:transition-discrete sm:duration-200 sm:ease-out sm:motion-reduce:transition-none"
       >
         {flight && (
           <Details flight={flight} headingId={headingId} onClose={close} />

@@ -411,11 +411,17 @@ async function openGolds(page: Page) {
 test("opening the pop-up shows no tooltip until asked", async ({ page }) => {
   const dialog = await openGolds(page);
   await expect(dialog).toBeVisible();
-  await expect(dialog.getByRole("button", { name: "Close" })).toBeFocused();
+  // Focus is on the pop-up itself, so no control is ringed or tipped...
+  await expect(dialog).toBeFocused();
+  const close = dialog.getByRole("button", { name: "Close" });
+  await expect(close).not.toBeFocused();
   await expect(dialog.getByRole("tooltip", { name: "BGA Ladder" })).toHaveCSS(
     "opacity",
     "0",
   );
+  // ...until the keyboard asks: Tab reaches its controls.
+  await page.keyboard.press("Tab");
+  await expect(dialog.locator(":focus-visible")).toHaveCount(1);
 });
 
 test("the ladder link's tooltip in the pop-up isn't cut off", async ({
