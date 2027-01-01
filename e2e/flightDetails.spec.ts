@@ -725,3 +725,102 @@ test.describe("expanded rows and the scroll survive Back", () => {
     await expect(day).toHaveAttribute("aria-expanded", "true");
   });
 });
+
+test.describe("stepping through a list in the pop-up", () => {
+  const stepper = (page: Page) => ({
+    previous: page.getByRole("dialog").getByRole("button", {
+      name: "Previous flight",
+    }),
+    next: page.getByRole("dialog").getByRole("button", { name: "Next flight" }),
+    heading: page.getByRole("dialog").getByRole("heading", { level: 2 }),
+  });
+
+  test("the buttons and arrow keys step through a task's flights", async ({
+    page,
+  }) => {
+    const rows = await topTaskFlights(page);
+    // The expanded task's flights: the rows with a pilot's button.
+    const count = await rows
+      .getByRole("button", { name: /^Flight details for / })
+      .count();
+    await rows
+      .nth(1)
+      .getByRole("button", { name: /^Flight details for / })
+      .click();
+    const dialog = page.getByRole("dialog");
+    const { previous, next, heading } = stepper(page);
+    await expect(dialog).toContainText(`1 of ${count}`);
+    await expect(page).toHaveURL(/[?&]from=task%3A/);
+    // Nowhere to go before the first.
+    await expect(previous).toBeDisabled();
+
+    const first = await heading.textContent();
+    const firstUrl = page.url();
+    await next.click();
+    await expect(dialog).toContainText(`2 of ${count}`);
+    await expect(heading).not.toHaveText(first ?? "");
+    expect(page.url()).not.toBe(firstUrl);
+    await expect(page).toHaveURL(/[?&]from=task%3A/);
+
+    await page.keyboard.press("ArrowRight");
+    await expect(dialog).toContainText(`3 of ${count}`);
+    await page.keyboard.press("ArrowLeft");
+    await page.keyboard.press("ArrowLeft");
+    await expect(dialog).toContainText(`1 of ${count}`);
+    await expect(heading).toHaveText(first ?? "");
+
+    // Steps replace the flight, so one Back closes the pop-up.
+    await page.goBack();
+    await expect(dialog).toBeHidden();
+    await expect(page).not.toHaveURL(/[?&](flight|from)=/);
+  });
+
+  test("a shared link steps through the same list, its row open", async ({
+    page,
+  }) => {
+    const rows = await topTaskFlights(page);
+    await rows
+      .nth(2)
+      .getByRole("button", { name: /^Flight details for / })
+      .click();
+    const shown = await page.getByRole("dialog").textContent();
+    const position = shown?.match(/\d+ of \d+/)?.[0];
+    const fresh = await page.context().newPage();
+    await mockFlights(fresh);
+    await fresh.goto(page.url());
+    const dialog = fresh.getByRole("dialog");
+    await expect(dialog).toBeVisible();
+    await expect(dialog).toContainText(position ?? "missing");
+    await expect(stepper(fresh).next).toBeEnabled();
+    await fresh.keyboard.press("Escape");
+    await expect(
+      region(fresh, "Top tasks")
+        .getByRole("button", { name: /^Flights of / })
+        .first(),
+    ).toHaveAttribute("aria-expanded", "true");
+  });
+
+  test("a flight opened on its own has nothing to step through", async ({
+    page,
+  }) => {
+    await page.goto("/stats?season=2024");
+    await region(page, "Season highlights")
+      .getByRole("button", { name: /^Longest flight/ })
+      .click();
+    await expect(page.getByRole("dialog")).toBeVisible();
+    await expect(stepper(page).next).toHaveCount(0);
+    await expect(page).not.toHaveURL(/[?&]from=/);
+  });
+
+  test("a list the flight isn't in shows no steps", async ({ page }) => {
+    await page.goto("/stats?season=2024");
+    await region(page, "Season highlights")
+      .getByRole("button", { name: /^Longest flight/ })
+      .click();
+    const url = new URL(page.url());
+    url.searchParams.set("from", "task:NOPE");
+    await page.goto(url.toString());
+    await expect(page.getByRole("dialog")).toBeVisible();
+    await expect(stepper(page).next).toHaveCount(0);
+  });
+});

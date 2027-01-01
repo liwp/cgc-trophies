@@ -1,9 +1,10 @@
+import { gliderKey } from "../lib/flightLists";
 import { type ClubGliderStats, routeOf } from "../lib/stats";
 import { useExpanded } from "../lib/useExpanded";
 import type { Flight } from "../types";
 import { pad, Th } from "./CompactTable";
 import ExpandButton, { ExpandSpacer } from "./ExpandButton";
-import { useFlightDetails } from "./FlightDetails";
+import { InFlightList, useOpenFlight } from "./FlightDetails";
 import { FlightSpeed, FlightSummary, flightCell, kph } from "./FlightRow";
 import Route from "./Route";
 
@@ -18,7 +19,7 @@ const cell = `${pad} text-right tabular-nums whitespace-nowrap text-gray-700`;
 const route = (flight: Flight) => routeOf(flight).filter(Boolean);
 
 const GliderFlightRow = ({ flight }: { flight: Flight }) => {
-  const { open } = useFlightDetails();
+  const open = useOpenFlight();
   return (
     <tr
       className="cursor-pointer bg-gray-50 text-gray-500 hover:bg-gray-100 transition-colors"
@@ -38,7 +39,7 @@ const GliderFlightRow = ({ flight }: { flight: Flight }) => {
 };
 
 const GliderRow = ({ stats }: { stats: ClubGliderStats }) => {
-  const [expanded, toggle] = useExpanded(`glider:${stats.glider.registration}`);
+  const [expanded, toggle] = useExpanded(gliderKey(stats));
   const { glider, flights, avgSpeedKph, scoringKm } = stats;
   const name = `${glider.name} ${glider.compNo}`;
   const flown = flights.length > 0;
@@ -78,10 +79,13 @@ const GliderRow = ({ stats }: { stats: ClubGliderStats }) => {
         <td className={cell}>{kph(avgSpeedKph)}</td>
         <td className={cell}>{km(scoringKm)}</td>
       </tr>
-      {expanded &&
-        flights.map((flight) => (
-          <GliderFlightRow key={flight.id} flight={flight} />
-        ))}
+      {expanded && (
+        <InFlightList listKey={gliderKey(stats)}>
+          {flights.map((flight) => (
+            <GliderFlightRow key={flight.id} flight={flight} />
+          ))}
+        </InFlightList>
+      )}
     </>
   );
 };
