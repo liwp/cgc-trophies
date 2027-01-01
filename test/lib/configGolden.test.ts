@@ -7,8 +7,7 @@ import { readFileSync } from "node:fs";
 import CONFIG from "trophies-config";
 import { parseCsv } from "../../src/lib/csv";
 import { SPEC } from "../../src/lib/flightCsvSpec";
-import { evaluateTrophy, selectSeasonFlights } from "../../src/lib/results";
-import { resolveTrophies } from "../../src/lib/trophyHistory";
+import { seasonResults, selectSeasonFlights } from "../../src/lib/results";
 import type { Flight, LadderResult, ScoredFlight } from "../../src/types";
 
 const FIXTURE_SEASONS = [2022, 2023, 2024, 2025];
@@ -53,12 +52,12 @@ function summariseLadder(r: LadderResult): string {
   return `${r.key} — ${r.totalScore} pts [${r.pilots.join("; ")}] (${ids})`;
 }
 
-// Scores trophies the way the pages do, via evaluateTrophy.
+// Scores trophies the way the pages do, via seasonResults.
 function podiums(season: number): Record<string, string[]> {
   const seasonFlights = flightsForSeason(season);
   return Object.fromEntries(
-    resolveTrophies(season).map((trophy) => {
-      const evaluated = evaluateTrophy(trophy, season, seasonFlights);
+    seasonResults(season, seasonFlights).trophies.map((evaluated) => {
+      const { trophy } = evaluated;
       const top =
         evaluated.type === "ladder"
           ? evaluated.results.slice(0, PODIUM).map(summariseLadder)
@@ -89,5 +88,60 @@ describe("trophy config golden results", () => {
     expect(withWinners.length).toBeGreaterThan(0);
 
     expect(result).toMatchSnapshot();
+  });
+
+  // The stats page's medals and the trophy pages read the same results, so
+  // every top-three result's flights carry that trophy's place and no other
+  // flight (excluded ones included) carries a place for it.
+  it.each(FIXTURE_SEASONS)("season %i podiums match results", (season) => {
+    const { trophies, podiums } = seasonResults(
+      season,
+      flightsForSeason(season),
+    );
+    const expected = new Map<string, string[]>();
+    for (const e of trophies) {
+      const top =
+        e.type === "ladder"
+          ? e.results.slice(0, PODIUM).map((r) => r.flights)
+          : e.results.slice(0, PODIUM).map((f) => [f]);
+      top.forEach((flights, i) => {
+        for (const f of flights)
+          expected.set(f.id, [
+            ...(expected.get(f.id) ?? []),
+            `${e.trophy.id}:${i + 1}`,
+          ]);
+      });
+    }
+    const actual = new Map(
+      [...podiums].map(([id, places]) => [
+        id,
+        places.map((p) => `${p.trophyId}:${p.place}`),
+      ]),
+    );
+    const sorted = (m: Map<string, string[]>) =>
+      Object.fromEntries(
+        [...m].map(([id, v]) => [id, [...v].sort()] as const).sort(),
+      );
+    expect(sorted(actual)).toEqual(sorted(expected));
+    expect(actual.size).toBeGreaterThan(0);
+    // Ladders are part of what must agree (excluded flights: see below).
+    expect(trophies.some((e) => e.type === "ladder" && e.results.length)).toBe(
+      true,
+    );
+    for (const e of trophies)
+      for (const f of e.excluded)
+        expect(
+          (podiums.get(f.id) ?? []).some((p) => p.trophyId === e.trophy.id),
+        ).toBe(false);
+  });
+
+  it("some fixture season has excluded flights, so the podium test covers them", () => {
+    expect(
+      FIXTURE_SEASONS.some((season) =>
+        seasonResults(season, flightsForSeason(season)).trophies.some(
+          (e) => e.excluded.length > 0,
+        ),
+      ),
+    ).toBe(true);
   });
 });

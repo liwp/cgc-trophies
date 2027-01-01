@@ -17,8 +17,8 @@ import Superlatives from "../components/Superlatives";
 import Toggle from "../components/Toggle";
 import TopTasks from "../components/TopTasks";
 import { flightLists } from "../lib/flightLists";
-import { type Podium, podiumPlaces } from "../lib/medals";
-import { evaluateTrophy } from "../lib/results";
+import type { Podium } from "../lib/medals";
+import { seasonResults } from "../lib/results";
 import {
   bestDays,
   clubGliderStats,
@@ -31,7 +31,6 @@ import {
   taskBreakdown,
   topTasks,
 } from "../lib/stats";
-import { resolveTrophies } from "../lib/trophyHistory";
 import { entryState } from "../lib/useExpanded";
 import useFlights from "../lib/useFlights";
 import type { Flight } from "../types";
@@ -184,19 +183,12 @@ const StatsPage = () => {
     [summaries],
   );
 
-  // Trophy podiums are scored as the trophy pages score them, whichever
-  // launches the tables show, so the two always agree.
+  // Trophy podiums come from the season's results, whichever launches the
+  // tables show.
   const podiums = useMemo(
     () =>
       state.status === "ready"
-        ? podiumPlaces(
-            resolveTrophies(state.season).map((trophy) =>
-              evaluateTrophy(trophy, state.season, {
-                flights: state.flights,
-                allFlights: state.allFlights,
-              }),
-            ),
-          )
+        ? seasonResults(state.season, state).podiums
         : new Map<string, Podium[]>(),
     [state],
   );

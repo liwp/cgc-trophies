@@ -1,5 +1,5 @@
-import { keyBy } from "lodash";
 import { useParams } from "react-router-dom";
+import CONFIG from "trophies-config";
 import ExcludedFlights from "../../components/ExcludedFlights";
 import FlightLoadFailure from "../../components/FlightLoadFailure";
 import LadderResultsList from "../../components/LadderResultsList";
@@ -10,8 +10,7 @@ import ResultsList from "../../components/ResultsList";
 import Season from "../../components/Season";
 import TrophyNavBar from "../../components/TrophyNavBar";
 import UnknownTrophy from "../../components/UnknownTrophy";
-import { evaluateTrophy } from "../../lib/results";
-import { resolveTrophies } from "../../lib/trophyHistory";
+import { seasonResults } from "../../lib/results";
 import useFlights from "../../lib/useFlights";
 
 const TrophyPage = () => {
@@ -22,10 +21,13 @@ const TrophyPage = () => {
   if (state.status === "loading") return <Loading />;
   const { season, flights, allFlights } = state;
 
-  const config = keyBy(resolveTrophies(season), "id")[trophyId];
-  if (!config) return <UnknownTrophy trophyId={trophyId} />;
+  const trophy = CONFIG.trophies.find((t) => t.id === trophyId);
+  if (!trophy) return <UnknownTrophy trophyId={trophyId} />;
 
-  const evaluated = evaluateTrophy(config, season, { flights, allFlights });
+  const [evaluated] = seasonResults(season, { flights, allFlights }, [
+    trophy,
+  ]).trophies;
+  const config = evaluated.trophy;
 
   return (
     <PageLayout>

@@ -18,8 +18,9 @@ import TrophySummary from "../components/TrophySummary";
 import { formatDate } from "../lib/formatDate";
 import { missingLadderFlights } from "../lib/missingLadderFlights";
 import {
-  evaluateTrophy,
   formatScore,
+  seasonResults,
+  type TrophyResults,
   winnerFlights,
   winnerName,
   winnerScore,
@@ -29,9 +30,8 @@ import {
   formatPilotName,
   ladderCopyData,
 } from "../lib/trophyCopyData";
-import { resolveTrophies } from "../lib/trophyHistory";
 import useFlights from "../lib/useFlights";
-import type { Flight, LadderResult, ScoredFlight, Trophy } from "../types";
+import type { Flight, LadderResult, ScoredFlight } from "../types";
 
 const FlightResultEntry = ({
   result,
@@ -176,24 +176,18 @@ const LadderResultEntry = ({
 };
 
 const TrophySection = ({
-  trophy,
-  flights,
+  evaluated,
   allFlights,
   anyClubFlights,
   season,
 }: {
-  trophy: Trophy;
-  flights: Flight[];
+  evaluated: TrophyResults;
   allFlights: Flight[];
   anyClubFlights: Flight[];
   season: number;
 }) => {
   const [showAll, setShowAll] = useState(false);
-  // Re-scoring on every "Show all" toggle or row expand is wasted work.
-  const evaluated = useMemo(
-    () => evaluateTrophy(trophy, season, { flights, allFlights }),
-    [trophy, season, flights, allFlights],
-  );
+  const { trophy } = evaluated;
   // Pilots on an eligibility-restricted club ladder (e.g. novices on
   // Fastrackers) sometimes forget to enter their flights on it.
   const missing = useMemo(
@@ -318,6 +312,9 @@ const AdminPage = () => {
   if (state.status === "error") return <FlightLoadFailure />;
   if (state.status === "loading") return <Loading />;
   const { season, flights, allFlights, anyClubFlights } = state;
+  // Scored here, not in each section, so "Show all" toggles and row expands
+  // don't re-score.
+  const results = seasonResults(season, { flights, allFlights });
 
   return (
     <PageLayout>
@@ -347,11 +344,10 @@ const AdminPage = () => {
         </nav>
 
         <div className="flex flex-col gap-10">
-          {resolveTrophies(season).map((trophy) => (
+          {results.trophies.map((evaluated) => (
             <TrophySection
-              key={trophy.id}
-              trophy={trophy}
-              flights={flights}
+              key={evaluated.trophy.id}
+              evaluated={evaluated}
               allFlights={allFlights}
               anyClubFlights={anyClubFlights}
               season={season}
