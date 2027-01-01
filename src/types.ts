@@ -239,11 +239,7 @@ export type RecordRule =
 export type RecordTurnpoint = string | { name: string };
 
 export type RecordGroup =
-  | "distance"
-  | "triangle"
-  | "out-and-return"
-  | "any-course"
-  | "height";
+  "distance" | "triangle" | "out-and-return" | "any-course" | "height";
 
 export interface ClubRecord {
   /** km, km/h or ft, per the rule kind */
