@@ -34,7 +34,7 @@ config — always use `bun run test` to run the Vitest suite.
 1. **External API**: `api.bgaladder.net/api/getlogfilescsv/{year}/{club}` returns CSV flight data (CORS-enabled)
 2. **Client fetch** (`src/lib/fetchFlights.ts`): `fetchFlights(start, end)` fetches the CSV for the year range directly from the BGA API (no backend proxy) and parses it via `parseCsv()` (`src/lib/csv.ts`) with a field spec (`src/lib/flightCsvSpec.ts`)
 3. **Client**: `useFlights()` hook (SWR) calls `fetchFlights()`, filters to Gransden Lodge flights, resolves season from URL query. The app has no API routes — it's purely client-side.
-4. **Evaluation**: `trophyEval()` for flight trophies, `ladderEval()` for ladder trophies (`src/lib/eval.ts`)
+4. **Evaluation**: `seasonResults()` (`src/lib/results.ts`) scores every trophy for a season via `trophyEval()` for flight trophies and `ladderEval()` for ladder trophies (`src/lib/eval.ts`), and derives podium places (`src/lib/medals.ts`)
 5. **Config**: All club-specific config (club info, season, trophies) in `trophies.config.ts` at project root
 
 ### Trophy Types
@@ -46,7 +46,7 @@ config — always use `bun run test` to run the Vitest suite.
 
 ### Season-scoped trophy history
 
-A trophy's headline `summary`/`description`/`expr` describe the CURRENT task definition. When a trophy's task changes (e.g. its turnpoints), the OLD `summary`/`description`/`expr`/`season` are preserved as an entry in `history: TrophyVersion[]` (fields an entry leaves out come from the headline trophy), each tagged with an inclusive `untilSeason` (the last season that version applied to). `resolveTrophy`/`resolveTrophies` (`src/lib/trophyHistory.ts`) pick the right version for a given season — the smallest `untilSeason` that is `>= season`, falling back to the headline fields if none match. Anything reading a trophy's `summary`, `description` or `expr` for a specific season (scoring, UI display) MUST call `resolveTrophy`/`resolveTrophies` first rather than reading the trophy object directly. For example, a turnpoint change from 2026 onward looks like:
+A trophy's headline `summary`/`description`/`expr` describe the CURRENT task definition. When a trophy's task changes (e.g. its turnpoints), the OLD `summary`/`description`/`expr`/`season` are preserved as an entry in `history: TrophyVersion[]` (fields an entry leaves out come from the headline trophy), each tagged with an inclusive `untilSeason` (the last season that version applied to). `resolveTrophy` (`src/lib/results.ts`) picks the right version for a given season — the smallest `untilSeason` that is `>= season`, falling back to the headline fields if none match. Pages get a season's results from `seasonResults(season, flights)`, which scores every trophy (resolving its history) and returns each trophy's results, resolved trophy included, plus each flight's podium places; read `summary`, `description` and `expr` from those results' `trophy`, not the config object. Anything else reading them for a specific season MUST call `resolveTrophy` first. For example, a turnpoint change from 2026 onward looks like:
 
 ```ts
 {
