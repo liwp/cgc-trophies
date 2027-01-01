@@ -76,8 +76,9 @@ import type { TrophiesConfig } from "./src/types";
 //
 //       ["filter", field, comparator, value]
 //         Keeps flights where field <comparator> value is true.
-//         Comparators: "=" (equals), "<=" (less/equal), "<=>" (array equality
-//         in either direction, for reversible routes like BUG-MEN or MEN-BUG).
+//         Comparators: "=" (equals), "<=" (less/equal), ">" (greater than),
+//         "<=>" (array equality in either direction, for reversible routes
+//         like BUG-MEN or MEN-BUG).
 //         If comparator and value are omitted, filters where field is truthy.
 //
 //       ["score", field, unit]
@@ -532,13 +533,15 @@ const config: TrophiesConfig = {
       name: "The Kelman Clock",
       summary: "Longest winter flight (up to 3 TPs)",
       description:
-        "For the longest handicapped, completed flight round up to 3 turnpoints, launched from Gransden Lodge during the winter season, from 1 October until the day before the clocks go forward in March.",
+        "For the longest handicapped flight round up to 3 turnpoints, launched from Gransden Lodge during the winter season, from 1 October until the day before the clocks go forward in March.\n\nLand-outs and goal flights count, for the distance scored on the BGA Ladder.",
       img: [
         "https://www.camgliding.uk/wp-content/uploads/2018/01/Kelman-Clock.jpg",
       ],
+      // Land-outs and goal flights count from 2026, for the distance the ladder
+      // gives them. Height-only claims have no distance, so they're left out.
       expr: [
         ["filter", "task.launchSite", "=", "Gransden Lodge"],
-        ["filter", "task.isCompleted"],
+        ["filter", "task.handicappedDistanceKm", ">", 0],
         ["filter", "task.turnpoints.length", "<=", 3],
         ["score", "task.handicappedDistanceKm", "km"],
         ["sort", "score.value", "desc"],
@@ -555,6 +558,13 @@ const config: TrophiesConfig = {
           untilSeason: 2025,
           description:
             "For the longest handicapped, completed flight round up to 3 turnpoints, launched from Gransden Lodge during the winter season, from 1 October until 29 March.",
+          expr: [
+            ["filter", "task.launchSite", "=", "Gransden Lodge"],
+            ["filter", "task.isCompleted"],
+            ["filter", "task.turnpoints.length", "<=", 3],
+            ["score", "task.handicappedDistanceKm", "km"],
+            ["sort", "score.value", "desc"],
+          ],
           season: {
             start: { month: 10, day: 1 },
             end: { month: 3, day: 29 },
@@ -564,6 +574,13 @@ const config: TrophiesConfig = {
           untilSeason: 2024,
           description:
             "For the longest handicapped, completed flight round up to 3 turnpoints, launched from Gransden Lodge during the winter season, from 1 October until 31 March.",
+          expr: [
+            ["filter", "task.launchSite", "=", "Gransden Lodge"],
+            ["filter", "task.isCompleted"],
+            ["filter", "task.turnpoints.length", "<=", 3],
+            ["score", "task.handicappedDistanceKm", "km"],
+            ["sort", "score.value", "desc"],
+          ],
           season: {
             start: { month: 10, day: 1 },
             end: { month: 3, day: 31 },

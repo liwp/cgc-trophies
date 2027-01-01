@@ -5,7 +5,7 @@ import CONFIG from "../../trophies.config";
 
 const kelmanClock = CONFIG.trophies.find((t) => t.id === "7") as Trophy;
 
-const flightOn = (date: string) =>
+const flightOn = (date: string, task: Partial<Flight["task"]> = {}) =>
   ({
     id: date,
     date: new Date(date),
@@ -16,6 +16,7 @@ const flightOn = (date: string) =>
       isCompleted: true,
       turnpoints: ["NPT"],
       handicappedDistanceKm: 200,
+      ...task,
     },
   }) as unknown as Flight;
 
@@ -30,7 +31,7 @@ describe("Kelman Clock period", () => {
   ])("ends the %i season on %s", (season, lastDay, nextDay, wording) => {
     const firstDay = `${season}-10-01`;
     const flights = [`${season}-09-30`, firstDay, lastDay, nextDay].map(
-      flightOn,
+      (date) => flightOn(date),
     );
 
     const { results } = evaluateTrophy(kelmanClock, season, {
@@ -45,5 +46,38 @@ describe("Kelman Clock period", () => {
     const { description } = resolveTrophy(kelmanClock, season);
     expect(description).toContain("from 1 October");
     expect(description).toContain(wording);
+  });
+});
+
+describe("Kelman Clock land-outs", () => {
+  const results = (season: number) => {
+    const flights = [
+      flightOn(`${season}-10-01`),
+      flightOn(`${season}-10-02`, {
+        isCompleted: false,
+        handicappedDistanceKm: 250,
+      }),
+      flightOn(`${season}-10-03`, {
+        finish: "HUS",
+        handicappedDistanceKm: 300,
+      }),
+      // A height claim: no distance, and "not completed" on the ladder.
+      flightOn(`${season}-10-04`, {
+        isCompleted: false,
+        handicappedDistanceKm: 0,
+      }),
+    ];
+    return evaluateTrophy(kelmanClock, season, {
+      flights,
+      allFlights: flights,
+    }).results.map((r) => ("id" in r ? String(r.id) : ""));
+  };
+
+  it("count from 2026, along with goal flights, but not height claims", () => {
+    expect(results(2026)).toEqual(["2026-10-03", "2026-10-02", "2026-10-01"]);
+  });
+
+  it.each([2024, 2025])("don't count in %i", (season) => {
+    expect(results(season)).toEqual([`${season}-10-03`, `${season}-10-01`]);
   });
 });
