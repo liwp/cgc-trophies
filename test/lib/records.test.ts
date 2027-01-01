@@ -325,6 +325,12 @@ describe("formatRecordValue", () => {
       "116.6 km/h (515.3 km)",
     );
   });
+  it.each([
+    [106.89, "106.9 km/h"],
+    [134, "134.0 km/h"],
+  ])("shows a speed of %s to one decimal", (value, expected) => {
+    expect(formatRecordValue(rec(orRule, value))).toBe(expected);
+  });
   it("shows a speed without a distance", () => {
     expect(formatRecordValue(rec(orRule, 102.5))).toBe("102.5 km/h");
   });
