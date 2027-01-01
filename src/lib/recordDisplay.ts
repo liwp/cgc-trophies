@@ -86,10 +86,10 @@ export function formatClubRecordValue(
 ): string {
   switch (rule.kind) {
     case "speed":
-      // Speeds keep their curated precision (e.g. 106.89); distances round.
+      // Rounded for display only: new claims are compared with the exact value.
       return record.distanceKm === undefined
-        ? `${record.value} km/h`
-        : `${record.value} km/h (${record.distanceKm.toFixed(1)} km)`;
+        ? `${record.value.toFixed(1)} km/h`
+        : `${record.value.toFixed(1)} km/h (${record.distanceKm.toFixed(1)} km)`;
     case "distance":
       return `${record.value.toFixed(1)} km`;
     case "height":
