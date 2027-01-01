@@ -11,13 +11,14 @@ describe("TrophyExpr", () => {
       ["filter", "task.isCompleted", "=", false],
       ["filter", "task.turnpoints.length", "<=", 3],
       ["filter", "glider.handicap", "<=", 95],
+      ["filter", "task.handicappedDistanceKm", ">", 0],
       ["filter", "task.turnpoints", "<=>", ["BNW", "HUS"]],
       ["score", "task.handicappedSpeedKph", "kph"],
       ["score", "task.handicappedDistanceKm", "km"],
       ["score", "task.crossCountryPoints", "pts"],
       ["sort", "score.value", "desc"],
     ];
-    expect(exprs).toHaveLength(10);
+    expect(exprs).toHaveLength(11);
   });
 
   it("rejects common config mistakes", () => {
