@@ -6,12 +6,12 @@ import {
   type Standing,
 } from "../lib/positions";
 import { formatScore } from "../lib/results";
+import { rowKey } from "../lib/rowKeys";
 import { flightCopyData, formatPilotName } from "../lib/trophyCopyData";
 import TURNPOINTS from "../lib/turnpoints";
-import { useExpanded } from "../lib/useExpanded";
 import type { ScoredFlight } from "../types";
 import CopyButton from "./CopyButton";
-import ExpandButton from "./ExpandButton";
+import { OwnClicks, useExpandableRow } from "./ExpandableRow";
 import FlightLinks from "./FlightLinks";
 import HeightLossWarning from "./HeightLossWarning";
 import Th from "./Th";
@@ -64,12 +64,7 @@ const Links = ({
   winner: boolean;
 }) => (
   // A link or button here does its own thing, not fold the row too.
-  // biome-ignore lint/a11y/useKeyWithClickEvents: only stops clicks reaching the row
-  // biome-ignore lint/a11y/noStaticElementInteractions: as above
-  <div
-    className="inline-flex items-center gap-1"
-    onClick={(e) => e.stopPropagation()}
-  >
+  <OwnClicks className="inline-flex items-center gap-1">
     <FlightLinks flightId={flight.id} />
     {winner && <CopyButton data={flightCopyData(flight)} />}
     {winner && (
@@ -78,7 +73,7 @@ const Links = ({
         reportedHeightLoss={flight.task.heightLoss}
       />
     )}
-  </div>
+  </OwnClicks>
 );
 
 /** A pilot's count of other flights, beside their name. */
@@ -87,32 +82,28 @@ const More = ({ count }: { count: number }) =>
     <span className="ml-1.5 text-xs text-gray-400 tabular-nums">+{count}</span>
   ) : null;
 
-/**
- * A row's place and, when the pilot has other flights, the chevron that
- * folds them out.
- */
+/** A row's place after its chevron (or the chevron's spacer). */
 const Rank = ({
-  standing,
-  expanded,
-  toggle,
+  position,
+  chevron,
 }: {
-  standing: Standing;
-  expanded: boolean;
-  toggle: () => void;
+  position: number;
+  chevron: ReactNode;
 }) => (
   <span className="flex items-center gap-1.5 tabular-nums">
-    {standing.others.length > 0 ? (
-      <ExpandButton
-        expanded={expanded}
-        onToggle={toggle}
-        label={`Other flights by ${formatPilotName(standing.best.pilot)}`}
-      />
-    ) : (
-      <span className="w-4 shrink-0" />
-    )}
-    {standing.position}
+    {chevron}
+    {position}
   </span>
 );
+
+/** A pilot's standing's row state: folding out their other flights. */
+const useStanding = (standing: Standing, clickable?: string) =>
+  useExpandableRow({
+    rowKey: rowKey("result", standing.best.pilot),
+    label: `Other flights by ${formatPilotName(standing.best.pilot)}`,
+    canExpand: standing.others.length > 0,
+    clickable,
+  });
 
 // A little tighter than the ladder table, so tasks fit on one line.
 const cell = "px-3 py-3";
@@ -120,19 +111,16 @@ const cell = "px-3 py-3";
 /** A pilot's standing: their best flight, and their other flights folded under it. */
 const StandingRows = ({ standing }: { standing: Standing }) => {
   const { best, position, others } = standing;
-  const [expanded, toggle] = useExpanded(`result:${best.pilot}`);
+  const { expanded, rowProps, chevron } = useStanding(standing);
   const winner = position === 1;
-  const expandable = others.length > 0;
   return (
     <>
       <tr
-        className={`${winner ? "bg-cambridge-light" : ""} ${
-          expandable ? "cursor-pointer hover:bg-gray-50 transition-colors" : ""
-        }`}
-        onClick={expandable ? toggle : undefined}
+        onClick={rowProps.onClick}
+        className={`${winner ? "bg-cambridge-light" : ""} ${rowProps.className}`}
       >
         <td className={`${cell} text-gray-500`}>
-          <Rank standing={standing} expanded={expanded} toggle={toggle} />
+          <Rank position={position} chevron={chevron} />
         </td>
         <td className={`${cell} text-gray-700`}>
           {formatPilotName(best.pilot)}
@@ -212,24 +200,27 @@ const CardLines = ({
 /** A pilot's standing as cards, for phones. */
 const StandingCards = ({ standing }: { standing: Standing }) => {
   const { best, position, others } = standing;
-  const [expanded, toggle] = useExpanded(`result:${best.pilot}`);
+  // A card has no hover: a phone has no pointer to hover with.
+  const { expanded, rowProps, chevron } = useStanding(
+    standing,
+    "cursor-pointer",
+  );
   const winner = position === 1;
-  const expandable = others.length > 0;
   return (
     <>
       {/* biome-ignore lint/a11y/useKeyWithClickEvents: the chevron is the keyboard way in */}
       <li
+        onClick={rowProps.onClick}
         className={`flex flex-col gap-0.5 border-t border-gray-100 px-3 py-2.5 text-gray-500 ${
           winner ? "bg-cambridge-light" : ""
-        } ${expandable ? "cursor-pointer" : ""}`}
-        onClick={expandable ? toggle : undefined}
+        } ${rowProps.className}`}
       >
         <CardLines
           flight={best}
           winner={winner}
           name={
             <span className="flex items-baseline gap-1.5 text-gray-900">
-              <Rank standing={standing} expanded={expanded} toggle={toggle} />
+              <Rank position={position} chevron={chevron} />
               <span className="truncate">{formatPilotName(best.pilot)}</span>
               <More count={others.length} />
             </span>

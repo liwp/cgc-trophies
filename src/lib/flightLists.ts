@@ -1,4 +1,5 @@
 import type { Flight } from "../types";
+import { rowKey } from "./rowKeys";
 import type { ClubGliderStats, DayStats, Superlative, TopTask } from "./stats";
 
 /** The query parameter naming the list the flight pop-up was opened from. */
@@ -9,11 +10,12 @@ export const FROM_PARAM = "from";
  * expanded state (useExpanded) and the list a flight's pop-up steps through
  * (`?from=<key>`), so a shared link can rebuild that list and open its row.
  */
-export const dayKey = (day: DayStats) => `day:${day.date.getTime()}`;
-export const taskKey = (task: TopTask) => `task:${task.route.join("-")}`;
+export const dayKey = (day: DayStats) => rowKey("day", day.date.getTime());
+export const taskKey = (task: TopTask) => rowKey("task", task.route.join("-"));
 export const gliderKey = (stats: ClubGliderStats) =>
-  `glider:${stats.glider.registration}`;
-export const highlightKey = (card: Superlative) => `highlight:${card.key}`;
+  rowKey("glider", stats.glider.registration);
+export const highlightKey = (card: Superlative) =>
+  rowKey("highlight", card.key);
 
 /**
  * Every list of flights on the stats page by its key, each in the order the

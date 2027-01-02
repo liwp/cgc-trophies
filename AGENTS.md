@@ -71,6 +71,7 @@ A trophy's headline `summary`/`description`/`expr` describe the CURRENT task def
 
 ### Intentional Patterns
 
+- Every expandable row (stats tables, highlight cards, trophy standings, ladder and admin rows) uses `useExpandableRow` (`src/components/ExpandableRow.tsx`): chevron, click anywhere on the row, kept open across Back. Keys come from `rowKey(kind, id)` (`src/lib/rowKeys.ts`); add a `RowKind` for a new table. Put controls with their own clicks (links, copy buttons) in `OwnClicks`
 - `score` ranks flights best-first (by `score.value`, descending; higher is better for km, kph and pts), so a trophy needs no `sort` unless it wants a different order. The trophies still list `["sort", "score.value", "desc"]` explicitly
 - The `<=>` comparator checks array equality in both directions (reversible routes like BUG-MEN or MEN-BUG)
 - Season boundary: before March 1 = previous year's season (`src/lib/season.ts:currentSeason`)

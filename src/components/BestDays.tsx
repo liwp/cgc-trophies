@@ -1,10 +1,9 @@
 import { type ReactNode, useState } from "react";
 import { dayKey } from "../lib/flightLists";
 import { type DayStats, routeOf } from "../lib/stats";
-import { useExpanded } from "../lib/useExpanded";
 import type { Flight } from "../types";
 import { dateText as date, pad, ShortDate, Th } from "./CompactTable";
-import ExpandButton, { ExpandSpacer } from "./ExpandButton";
+import { useExpandableRow } from "./ExpandableRow";
 import { InFlightList, useOpenFlight } from "./FlightDetails";
 import { PilotWithMedal } from "./FlightRow";
 import Route from "./Route";
@@ -58,39 +57,32 @@ const FlightList = ({
 };
 
 const DayRow = ({ day }: { day: DayStats }) => {
-  const [expanded, toggle] = useExpanded(dayKey(day));
   const { flights, scoringKm } = day;
   const weekday = date(day.date, { weekday: "short" });
   const dayMonth = date(day.date, { day: "numeric", month: "short" });
+  // Collapsed, a click anywhere on the row expands it, the top flight's
+  // line included: its pop-up is a click away once the day is open, when
+  // each line opens its own flight.
+  const { expanded, rowProps, chevron } = useExpandableRow({
+    rowKey: dayKey(day),
+    label: `All flights on ${weekday} ${dayMonth}`,
+    canExpand: flights.length > 1,
+    onlyWhileCollapsed: true,
+    chevronClassName: "mt-0.5",
+  });
   const shown = expanded ? flights : flights.slice(0, 1);
   const [hovered, setHovered] = useState<string | null>(null);
   const hover = { id: hovered, set: setHovered };
-  // Collapsed, a click anywhere on the row expands it, the top flight's
-  // line included: its pop-up is a click away once the day is open.
-  const expandable = flights.length > 1;
-  const expandsOnClick = expandable && !expanded;
+  const expandsOnClick = rowProps.onClick !== undefined;
   return (
     <InFlightList listKey={dayKey(day)}>
       <tr
-        className={`border-b border-gray-100 align-top ${
-          expandsOnClick
-            ? "cursor-pointer hover:bg-gray-50 transition-colors"
-            : ""
-        }`}
-        onClick={expandsOnClick ? toggle : undefined}
+        onClick={rowProps.onClick}
+        className={`border-b border-gray-100 align-top ${rowProps.className}`}
       >
         <td className={`${pad} whitespace-nowrap font-medium text-gray-900`}>
           <div className="flex items-start gap-1.5">
-            {expandable ? (
-              <ExpandButton
-                expanded={expanded}
-                onToggle={toggle}
-                label={`All flights on ${weekday} ${dayMonth}`}
-                className="mt-0.5"
-              />
-            ) : (
-              <ExpandSpacer />
-            )}
+            {chevron}
             <ShortDate date={day.date} />
           </div>
         </td>

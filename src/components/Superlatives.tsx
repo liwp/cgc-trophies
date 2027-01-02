@@ -2,9 +2,8 @@ import type { ReactNode } from "react";
 import { highlightKey } from "../lib/flightLists";
 import type { Superlative } from "../lib/stats";
 import { formatPilotName, shortPilotName } from "../lib/trophyCopyData";
-import { useExpanded } from "../lib/useExpanded";
 import type { Flight } from "../types";
-import ExpandButton from "./ExpandButton";
+import { useExpandableRow } from "./ExpandableRow";
 import { InFlightList, useOpenFlight } from "./FlightDetails";
 
 const cardClass =
@@ -85,13 +84,20 @@ const ExpandingCard = ({
   summary: (expanded: boolean) => ReactNode;
   children: ReactNode;
 }) => {
-  const [expanded, toggle] = useExpanded(highlightKey(card));
+  const { expanded, rowProps, chevron } = useExpandableRow({
+    rowKey: highlightKey(card),
+    label,
+    clickable,
+  });
   return (
     // biome-ignore lint/a11y/useKeyWithClickEvents: the chevron is the keyboard way in
-    <li className={`${cardClass} ${clickable}`} onClick={toggle}>
+    <li
+      onClick={rowProps.onClick}
+      className={`${cardClass} ${rowProps.className}`}
+    >
       <Heading card={card} />
       <div className="flex min-w-0 items-center gap-1.5 text-sm text-gray-700">
-        <ExpandButton expanded={expanded} onToggle={toggle} label={label} />
+        {chevron}
         {summary(expanded)}
       </div>
       {expanded && children}

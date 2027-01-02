@@ -1,9 +1,8 @@
 import { taskKey } from "../lib/flightLists";
 import type { TopTask } from "../lib/stats";
-import { useExpanded } from "../lib/useExpanded";
 import type { Flight } from "../types";
 import { pad, Th } from "./CompactTable";
-import ExpandButton from "./ExpandButton";
+import { useExpandableRow } from "./ExpandableRow";
 import { InFlightList, useOpenFlight } from "./FlightDetails";
 import { FlightSpeed, FlightSummary, flightCell, kph } from "./FlightRow";
 import Route from "./Route";
@@ -31,23 +30,22 @@ const TaskFlightRow = ({ flight }: { flight: Flight }) => {
 };
 
 const TaskRow = ({ task }: { task: TopTask }) => {
-  const [expanded, toggle] = useExpanded(taskKey(task));
   const { route, taskDistanceKm, completed, total, avgSpeedKph, flights } =
     task;
+  const { expanded, rowProps, chevron } = useExpandableRow({
+    rowKey: taskKey(task),
+    label: `Flights of ${route.join("-")}`,
+    chevronClassName: "mt-0.5",
+  });
   return (
     <>
       <tr
-        className="cursor-pointer border-b border-gray-100 align-top hover:bg-gray-50 transition-colors"
-        onClick={toggle}
+        onClick={rowProps.onClick}
+        className={`border-b border-gray-100 align-top ${rowProps.className}`}
       >
         <td className={pad}>
           <div className="flex items-start gap-1.5">
-            <ExpandButton
-              expanded={expanded}
-              onToggle={toggle}
-              label={`Flights of ${route.join("-")}`}
-              className="mt-0.5"
-            />
+            {chevron}
             <div className="min-w-0">
               {/* Long routes wrap on a phone rather than widen the table. */}
               <Route route={route} className="text-left text-gray-900" />
