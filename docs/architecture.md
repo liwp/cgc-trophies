@@ -15,7 +15,7 @@ How the app gets from the BGA Ladder's CSV to trophy results. `AGENTS.md` keeps 
 - **FlightTrophy** (`type?: "flight"`): Uses a DSL of `[op, ...args]` expressions evaluated as a lodash chain. Operations: `filter`, `score`, `sort`. Each trophy's `expr` array defines its scoring pipeline. Expressions are typed (`TrophyExpr` in `src/types.ts`, with field paths derived from `Flight`), so a misspelt field, wrong comparator/value type, unit or sort order in `trophies.config.ts` is a compile error; `test/lib/trophyExpr.test.ts` pins down what is rejected.
 - **LadderTrophy** (`type: "ladder"`): Groups flights by pilot or glider registration, takes top N by `crossCountryPoints`, sums scores. The Complicity Cup uses `groupBy: "registration"`, which requires at least 2 distinct pilots.
 - **Summary and description**: every trophy has a one-line plain-text `summary` (home and admin pages) and a Markdown `description` (trophy page, rendered by `src/components/Markdown.tsx`). A ladder trophy's summary is its ladder's name.
-- **Excluded flights**: `excludedFlights` in `trophies.config.ts` (club-wide) and a flight trophy's `exclude` map flights to a reason. Excluded flights are scored but kept out of the results, so the next-best flight counts; `evaluateTrophy` returns them as `excluded` for the trophy and admin pages to list.
+- **Excluded flights**: `excludedFlights` in `trophies.config.ts` (club-wide) and a flight trophy's `exclude` map flights to a reason. Excluded flights are scored but kept out of the results, so the next-best flight counts; `evaluateTrophy` returns them as `excluded`, which the golden test records. Don't show them on any page: the whole site is public, `/admin` included.
 
 ## Season-scoped trophy history
 

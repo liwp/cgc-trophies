@@ -36,8 +36,9 @@ import type { TrophiesConfig } from "./src/types";
 // excludedFlights:
 //   {flightId: "reason"} map of flights the committee has rejected that still
 //   count on the BGA Ladder. They are excluded from every trophy, so the
-//   next-best flight counts instead, and are listed with the reason on the
-//   trophy and admin pages. Include the season in the reason.
+//   next-best flight counts instead. No page lists them, but this file and the
+//   site's JavaScript are public, so keep the reason fit for anyone to read.
+//   Include the season in the reason.
 //
 // clubGliders:
 //   The club's own gliders, for the stats page's club glider table. A flight
@@ -260,6 +261,7 @@ const config: TrophiesConfig = {
   excludedFlights: {
     131406:
       "Second declared task claimed from the same IGC file as 131403 (2026)",
+    132070: "Entered Luton CTA 7 (class D), no clearance on record (2026)",
   },
   clubGliders: [
     { name: "K21", compNo: "HTV", registration: "G-CHTV", type: "ask\\s*21" },

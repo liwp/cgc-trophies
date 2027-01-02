@@ -1,6 +1,5 @@
 import { useParams } from "react-router-dom";
 import CONFIG from "trophies-config";
-import ExcludedFlights from "../../components/ExcludedFlights";
 import FlightLoadFailure from "../../components/FlightLoadFailure";
 import LadderResultsList from "../../components/LadderResultsList";
 import Loading from "../../components/Loading";
@@ -55,8 +54,6 @@ const TrophyPage = () => {
             <ResultsList results={evaluated.results} />
           )}
         </div>
-
-        <ExcludedFlights flights={evaluated.excluded} />
       </div>
     </PageLayout>
   );

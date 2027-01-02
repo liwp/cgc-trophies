@@ -35,6 +35,16 @@ test("a trophy detail page renders its scored flights", async ({ page }) => {
   await expect(table).toContainText("465.9");
 });
 
+// Flight 121723 is excluded from the 2024 Kelman Clock in trophies.config.ts.
+for (const path of ["/trophy/7", "/admin"]) {
+  test(`excluded flights aren't listed on ${path}`, async ({ page }) => {
+    await page.goto(`${path}?season=2024`);
+    await expect(page.getByText("The Kelman Clock").last()).toBeVisible();
+    await expect(page.getByText("Excluded flights")).toHaveCount(0);
+    await expect(page.getByText("award stands")).toHaveCount(0);
+  });
+}
+
 test("switching season updates the results", async ({ page }) => {
   await page.goto("/?season=2024");
   await expect(
