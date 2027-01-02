@@ -8,9 +8,9 @@
     "dev": "vite",
     "build": "vite build",
     "start": "vite preview",
-    "lint": "biome check .",
-    "typecheck": "tsc --noEmit -p . && tsc --noEmit -p tsconfig.test.json",
-    "format": "biome check --write .",
+    "lint": "bun scripts/check-deps.ts && biome check .",
+    "typecheck": "bun scripts/check-deps.ts && tsc --noEmit -p . && tsc --noEmit -p tsconfig.test.json",
+    "format": "bun scripts/check-deps.ts && biome check --write .",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
     "test:e2e": "playwright test"
