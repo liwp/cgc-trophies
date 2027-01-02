@@ -447,3 +447,60 @@ test("a flight trophy's rows stay one line, its columns still, on a laptop scree
     await card.evaluate((el) => el.scrollWidth - el.clientWidth),
   ).toBeLessThanOrEqual(0);
 });
+
+test.describe("ladder rows", () => {
+  const PPP = "/trophy/L1?season=2024";
+
+  test("stay open across Back", async ({ page }) => {
+    await page.goto(PPP);
+    // The table's chevron; the phone's card has its own, hidden here.
+    const expand = page
+      .getByRole("table")
+      .getByRole("button", { name: "Flights for Alex Holswilder" });
+    await expand.click();
+    await expect(expand).toHaveAttribute("aria-expanded", "true");
+    await page.getByRole("link", { name: "All Trophies" }).click();
+    // Once the home page is drawn: the trophy page has gone, not just its URL.
+    await expect(
+      page.getByRole("heading", { name: "CGC 2024 Trophies" }),
+    ).toBeVisible();
+    await expect(expand).toHaveCount(0);
+    await page.goBack();
+    await expect(expand).toHaveAttribute("aria-expanded", "true");
+  });
+
+  test("open from anywhere on a phone's card, and its links don't close it", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 360, height: 740 });
+    await page.goto(PPP);
+    const card = page.locator("ul.sm\\:hidden > li").first();
+    const expand = card.getByRole("button", {
+      name: "Flights for Alex Holswilder",
+    });
+    await card.getByText("18682 pts").click();
+    await expect(expand).toHaveAttribute("aria-expanded", "true");
+    await card
+      .getByRole("link", { name: "BGA Ladder" })
+      .first()
+      .click({ modifiers: ["ControlOrMeta"] });
+    await expect(expand).toHaveAttribute("aria-expanded", "true");
+  });
+});
+
+test("the admin page opens a pilot's row on one ladder only", async ({
+  page,
+}) => {
+  await page.goto("/admin?season=2024");
+  // Each turns into "Hide results" once clicked.
+  const show = page.getByRole("button", { name: /^Show all results/ });
+  await expect(show.first()).toBeVisible();
+  while ((await show.count()) > 0) await show.first().click();
+  const alex = page.getByRole("button", {
+    name: "Flights for Alex Holswilder",
+  });
+  expect(await alex.count()).toBeGreaterThan(1);
+  await alex.first().click();
+  await expect(alex.first()).toHaveAttribute("aria-expanded", "true");
+  await expect(alex.nth(1)).toHaveAttribute("aria-expanded", "false");
+});

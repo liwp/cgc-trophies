@@ -1,5 +1,6 @@
 import { ArrowDown, ArrowUp } from "lucide-react";
 import { useMemo, useState } from "react";
+import { rowKey } from "../lib/rowKeys";
 import {
   type PilotColumn,
   type PilotStats,
@@ -7,9 +8,8 @@ import {
   pilotStatsCopyData,
 } from "../lib/stats";
 import { shortPilotName } from "../lib/trophyCopyData";
-import { useExpanded } from "../lib/useExpanded";
 import CopyButton from "./CopyButton";
-import ExpandButton from "./ExpandButton";
+import { useExpandableRow } from "./ExpandableRow";
 import Toggle from "./Toggle";
 
 type Sort = { key: string; desc: boolean };
@@ -93,23 +93,24 @@ const cell = (key: string) =>
  * labelled values, in a row of their own; wider screens show every column.
  */
 const PilotRow = ({ stats }: { stats: PilotStats }) => {
-  const [expanded, toggle] = useExpanded(`pilot:${stats.pilot}`);
+  // Only a phone has anything to fold out: wider, every column shows.
+  const { expanded, rowProps, chevron } = useExpandableRow({
+    rowKey: rowKey("pilot", stats.pilot),
+    label: `More stats for ${tableColumns[0].format(stats)}`,
+    clickable: "max-sm:cursor-pointer",
+    chevronClassName: "sm:hidden",
+  });
   return (
     <>
       <tr
-        className="border-b border-gray-100 max-sm:cursor-pointer"
-        onClick={toggle}
+        onClick={rowProps.onClick}
+        className={`border-b border-gray-100 ${rowProps.className}`}
       >
         {tableColumns.map((column) => (
           <td key={column.key} className={cell(column.key)}>
             {column.key === "pilot" ? (
               <span className="flex items-center gap-1.5">
-                <ExpandButton
-                  expanded={expanded}
-                  onToggle={toggle}
-                  label={`More stats for ${tableColumns[0].format(stats)}`}
-                  className="sm:hidden"
-                />
+                {chevron}
                 <span className="truncate sm:hidden">
                   {shortPilotName(stats.pilot)}
                 </span>

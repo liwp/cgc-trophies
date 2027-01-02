@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import CONFIG from "trophies-config";
 import CopyButton from "../components/CopyButton";
 import ExcludedFlights from "../components/ExcludedFlights";
-import ExpandButton from "../components/ExpandButton";
+import { OwnClicks, useExpandableRow } from "../components/ExpandableRow";
 import FlightLinks from "../components/FlightLinks";
 import FlightLoadFailure from "../components/FlightLoadFailure";
 import HeightLossCheck from "../components/HeightLossCheck";
@@ -25,6 +25,7 @@ import {
   winnerName,
   winnerScore,
 } from "../lib/results";
+import { rowKey } from "../lib/rowKeys";
 import {
   flightCopyData,
   formatPilotName,
@@ -103,30 +104,34 @@ const LadderFlightRow = ({
 );
 
 const LadderResultEntry = ({
+  trophyId,
   result,
   rank,
   isSyndicate,
 }: {
+  /** Every trophy is on this page, so a pilot's row is per trophy. */
+  trophyId: string;
   result: LadderResult;
   rank: number;
   isSyndicate: boolean;
 }) => {
-  const [expanded, setExpanded] = useState(false);
+  const { expanded, rowProps, chevron } = useExpandableRow({
+    rowKey: rowKey("admin", `${trophyId}:${result.key}`),
+    label: `Flights for ${isSyndicate ? result.key : formatPilotName(result.key)}`,
+    // The winner's highlight stays put under the pointer.
+    clickable: `cursor-pointer transition-colors ${rank === 1 ? "" : "hover:bg-gray-50"}`,
+    iconSize: 14,
+  });
 
   return (
     <>
       <tr
-        className={`cursor-pointer transition-colors ${rank === 1 ? "bg-cambridge-light" : "hover:bg-gray-50"}`}
-        onClick={() => setExpanded(!expanded)}
+        onClick={rowProps.onClick}
+        className={`${rowProps.className} ${rank === 1 ? "bg-cambridge-light" : ""}`}
       >
         <td className="px-4 py-2 text-gray-500 text-sm">
           <div className="flex items-center gap-1.5">
-            <ExpandButton
-              expanded={expanded}
-              onToggle={() => setExpanded(!expanded)}
-              label={`Flights for ${isSyndicate ? result.key : formatPilotName(result.key)}`}
-              iconSize={14}
-            />
+            {chevron}
             {rank}
           </div>
         </td>
@@ -135,14 +140,17 @@ const LadderResultEntry = ({
             {isSyndicate
               ? `${result.key} (${result.pilots.map(formatPilotName).join(", ")})`
               : formatPilotName(result.key)}
-            {rank === 1 &&
-              result.flights.map((f) => (
-                <HeightLossWarning
-                  key={f.id}
-                  flightId={f.id}
-                  reportedHeightLoss={f.task.heightLoss}
-                />
-              ))}
+            {rank === 1 && (
+              <OwnClicks className="inline-flex items-center gap-1">
+                {result.flights.map((f) => (
+                  <HeightLossWarning
+                    key={f.id}
+                    flightId={f.id}
+                    reportedHeightLoss={f.task.heightLoss}
+                  />
+                ))}
+              </OwnClicks>
+            )}
           </div>
         </td>
         <td className="px-4 py-2 text-gray-700">
@@ -272,6 +280,7 @@ const TrophySection = ({
                     ? evaluated.results.map((r, i) => (
                         <LadderResultEntry
                           key={r.key}
+                          trophyId={evaluated.trophy.id}
                           result={r}
                           rank={i + 1}
                           isSyndicate={isSyndicate}

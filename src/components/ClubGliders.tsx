@@ -1,9 +1,8 @@
 import { gliderKey } from "../lib/flightLists";
 import { type ClubGliderStats, routeOf } from "../lib/stats";
-import { useExpanded } from "../lib/useExpanded";
 import type { Flight } from "../types";
 import { pad, Th } from "./CompactTable";
-import ExpandButton, { ExpandSpacer } from "./ExpandButton";
+import { useExpandableRow } from "./ExpandableRow";
 import { InFlightList, useOpenFlight } from "./FlightDetails";
 import { FlightSpeed, FlightSummary, flightCell, kph } from "./FlightRow";
 import Route from "./Route";
@@ -39,30 +38,24 @@ const GliderFlightRow = ({ flight }: { flight: Flight }) => {
 };
 
 const GliderRow = ({ stats }: { stats: ClubGliderStats }) => {
-  const [expanded, toggle] = useExpanded(gliderKey(stats));
   const { glider, flights, avgSpeedKph, scoringKm } = stats;
   const name = `${glider.name} ${glider.compNo}`;
-  const flown = flights.length > 0;
+  // An unflown glider has nothing to fold out.
+  const { expanded, rowProps, chevron } = useExpandableRow({
+    rowKey: gliderKey(stats),
+    label: `Flights in ${name}`,
+    canExpand: flights.length > 0,
+    chevronClassName: "mt-0.5",
+  });
   return (
     <>
       <tr
-        className={`border-b border-gray-100 align-top ${
-          flown ? "cursor-pointer hover:bg-gray-50 transition-colors" : ""
-        }`}
-        onClick={flown ? toggle : undefined}
+        onClick={rowProps.onClick}
+        className={`border-b border-gray-100 align-top ${rowProps.className}`}
       >
         <td className={pad}>
           <div className="flex items-start gap-1.5">
-            {flown ? (
-              <ExpandButton
-                expanded={expanded}
-                onToggle={toggle}
-                label={`Flights in ${name}`}
-                className="mt-0.5"
-              />
-            ) : (
-              <ExpandSpacer />
-            )}
+            {chevron}
             <div className="min-w-0">
               <div className="truncate font-medium text-gray-900">{name}</div>
               <div className={`${sub} truncate`}>

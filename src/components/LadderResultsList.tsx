@@ -1,11 +1,11 @@
-import { useState } from "react";
 import { formatDate } from "../lib/formatDate";
 import { sharedPositions } from "../lib/positions";
 import { formatScore } from "../lib/results";
+import { rowKey } from "../lib/rowKeys";
 import { formatPilotName, ladderCopyData } from "../lib/trophyCopyData";
 import type { Flight, LadderResult } from "../types";
 import CopyButton from "./CopyButton";
-import ExpandButton from "./ExpandButton";
+import { OwnClicks, useExpandableRow } from "./ExpandableRow";
 import FlightLinks from "./FlightLinks";
 import HeightLossWarning from "./HeightLossWarning";
 import Th from "./Th";
@@ -59,21 +59,20 @@ const LadderResultRow = ({
   rank: number;
   isSyndicate: boolean;
 }) => {
-  const [expanded, setExpanded] = useState(false);
+  const { expanded, rowProps, chevron } = useExpandableRow({
+    rowKey: rowKey("ladder", result.key),
+    label: `Flights for ${isSyndicate ? result.key : formatPilotName(result.key)}`,
+  });
 
   return (
     <>
       <tr
-        className={`cursor-pointer hover:bg-gray-50 transition-colors ${rank === 1 ? "bg-cambridge-light" : ""}`}
-        onClick={() => setExpanded(!expanded)}
+        onClick={rowProps.onClick}
+        className={`${rowProps.className} ${rank === 1 ? "bg-cambridge-light" : ""}`}
       >
         <td className="px-4 py-3 text-gray-500">
           <div className="flex items-center gap-1.5">
-            <ExpandButton
-              expanded={expanded}
-              onToggle={() => setExpanded(!expanded)}
-              label={`Flights for ${isSyndicate ? result.key : formatPilotName(result.key)}`}
-            />
+            {chevron}
             {rank}
           </div>
         </td>
@@ -126,21 +125,25 @@ const LadderResultCard = ({
   rank: number;
   isSyndicate: boolean;
 }) => {
-  const [expanded, setExpanded] = useState(false);
   const name = isSyndicate ? result.key : formatPilotName(result.key);
+  // The same key as the table's row: one state, whichever the screen shows.
+  // A card has no hover: a phone has no pointer to hover with.
+  const { expanded, rowProps, chevron } = useExpandableRow({
+    rowKey: rowKey("ladder", result.key),
+    label: `Flights for ${name}`,
+    clickable: "cursor-pointer",
+    chevronClassName: "self-center",
+  });
 
   return (
+    // biome-ignore lint/a11y/useKeyWithClickEvents: the chevron is the keyboard way in
     <li
-      className={`flex flex-col gap-0.5 border-t border-gray-100 px-3 py-2.5 ${rank === 1 ? "bg-cambridge-light" : ""}`}
+      onClick={rowProps.onClick}
+      className={`flex flex-col gap-0.5 border-t border-gray-100 px-3 py-2.5 ${rowProps.className} ${rank === 1 ? "bg-cambridge-light" : ""}`}
     >
       <div className="flex items-baseline justify-between gap-2">
         <span className="flex items-center gap-1.5 text-gray-900">
-          <ExpandButton
-            expanded={expanded}
-            onToggle={() => setExpanded(!expanded)}
-            label={`Flights for ${name}`}
-            className="self-center"
-          />
+          {chevron}
           <span>
             <span className="text-gray-500">{rank}.</span> {name}
           </span>
@@ -171,32 +174,35 @@ const LadderResultCard = ({
         </div>
       </div>
       {expanded && (
-        <ul className="mt-1 flex flex-col gap-1 text-xs text-gray-500">
-          {result.flights.map((flight) => (
-            <li key={flight.id}>
-              <div className="flex items-center justify-between gap-2">
-                <span>{formatDate(flight.date)}</span>
-                <span className="inline-flex items-center gap-2">
-                  <span className="whitespace-nowrap tabular-nums">
-                    {formatScore({
-                      value: flight.task.crossCountryPoints,
-                      unit: "pts",
-                    })}{" "}
-                    · {flight.task.scoringDistanceKm.toFixed(0)} km
+        // Its flights' links do their own thing, not close the card.
+        <OwnClicks>
+          <ul className="mt-1 flex flex-col gap-1 text-xs text-gray-500">
+            {result.flights.map((flight) => (
+              <li key={flight.id}>
+                <div className="flex items-center justify-between gap-2">
+                  <span>{formatDate(flight.date)}</span>
+                  <span className="inline-flex items-center gap-2">
+                    <span className="whitespace-nowrap tabular-nums">
+                      {formatScore({
+                        value: flight.task.crossCountryPoints,
+                        unit: "pts",
+                      })}{" "}
+                      · {flight.task.scoringDistanceKm.toFixed(0)} km
+                    </span>
+                    <FlightLinks flightId={flight.id} inline />
+                    {rank === 1 && (
+                      <HeightLossWarning
+                        flightId={flight.id}
+                        reportedHeightLoss={flight.task.heightLoss}
+                      />
+                    )}
                   </span>
-                  <FlightLinks flightId={flight.id} inline />
-                  {rank === 1 && (
-                    <HeightLossWarning
-                      flightId={flight.id}
-                      reportedHeightLoss={flight.task.heightLoss}
-                    />
-                  )}
-                </span>
-              </div>
-              {isSyndicate && <div>{formatPilotName(flight.pilot)}</div>}
-            </li>
-          ))}
-        </ul>
+                </div>
+                {isSyndicate && <div>{formatPilotName(flight.pilot)}</div>}
+              </li>
+            ))}
+          </ul>
+        </OwnClicks>
       )}
     </li>
   );
