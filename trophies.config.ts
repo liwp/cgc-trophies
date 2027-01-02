@@ -261,6 +261,7 @@ const config: TrophiesConfig = {
   excludedFlights: {
     131406:
       "Second declared task claimed from the same IGC file as 131403 (2026)",
+    132070: "Entered Luton CTA 7 (class D), no clearance on record (2026)",
   },
   clubGliders: [
     { name: "K21", compNo: "HTV", registration: "G-CHTV", type: "ask\\s*21" },
