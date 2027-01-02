@@ -17,7 +17,7 @@ bun run build                        # Production build
 bun run lint                         # Biome check (lint + format + import sorting, read-only)
 bun run typecheck                    # tsc for the app and the tests (CI runs this; vite build doesn't type-check)
 bun run format                       # Biome check --write (apply fixes)
-bun run test                         # Run all tests (Vitest) — use `bun run test`, NOT `bun test`
+bun run test                         # Run all tests (Vitest)
 bun run test --watch                 # Watch mode
 bun run test test/lib/eval.test.ts   # Run a single test file
 bun run test:coverage                # Run tests with v8 coverage report
@@ -66,7 +66,7 @@ When a trophy's task changes, its old `summary`/`description`/`expr`/`season` go
 
 ### Testing
 
-- Vitest 5, configured in the `test` block of `vite.config.ts` (`environment: "node"`, `globals: true`, setup in `test/setup.ts`)
+- Vitest, configured in the `test` block of `vite.config.ts` (`environment: "node"`, `globals: true`, setup in `test/setup.ts`)
 - Tests in `test/` directory, excluded from `tsconfig.json` and type-checked separately via `tsconfig.test.json` (adds the `vitest/globals` types); `bun run typecheck` runs both
 - Tests import from `../../src/` paths (not aliases)
 - The Playwright suite builds and serves this checkout on port 3100 and never reuses a running server (a dev server on 3000 may be another worktree's, with different code and hot reloads); if 3100 is taken (often another worktree's e2e run), rerun with `TROPHIES_E2E_PORT=<free port> bun run test:e2e`
@@ -98,10 +98,10 @@ bd close <id>           # Done
   `bd export -o .beads/issues.jsonl && git add .beads/issues.jsonl`.
 - There is deliberately no Dolt remote. Ignore "no Dolt remote configured"
   warnings, and don't run `bd dolt remote add`, `bd dolt push`, or `bd sync`.
-- Commit and push only when asked.
 
 ## Git
 
+- Commit and push only when asked.
 - Make a separate commit for each change that can stand on its own (e.g. a
   refactor, a behaviour fix it enables, a config or test-infrastructure
   change), not one commit per bead or PR. A PR may contain several commits.
