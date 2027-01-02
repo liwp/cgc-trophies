@@ -18,6 +18,7 @@ const barHeight = (v: number, max: number) =>
 const MonthlyChart = ({
   title,
   season,
+  previousSeason,
   months,
   previous,
   value,
@@ -25,6 +26,8 @@ const MonthlyChart = ({
 }: {
   title: string;
   season: number;
+  /** The season `previous` is for. */
+  previousSeason: number;
   months: MonthActivity[];
   /** Last season's months, in the same order. */
   previous: MonthActivity[];
@@ -45,7 +48,7 @@ const MonthlyChart = ({
           </span>
           <span className="flex items-center gap-1">
             <span className="h-2.5 w-2.5 rounded-sm bg-gray-300" />
-            {season - 1}
+            {previousSeason}
           </span>
         </div>
       </figcaption>
