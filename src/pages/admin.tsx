@@ -1,7 +1,6 @@
 import { useMemo, useState } from "react";
 import CONFIG from "trophies-config";
 import CopyButton from "../components/CopyButton";
-import ExcludedFlights from "../components/ExcludedFlights";
 import { OwnClicks, useExpandableRow } from "../components/ExpandableRow";
 import FlightLinks from "../components/FlightLinks";
 import FlightLoadFailure from "../components/FlightLoadFailure";
@@ -294,12 +293,6 @@ const TrophySection = ({
             </div>
           )}
         </>
-      )}
-
-      {evaluated.excluded.length > 0 && (
-        <div className="mt-3">
-          <ExcludedFlights flights={evaluated.excluded} compact />
-        </div>
       )}
 
       {missing.length > 0 && (
