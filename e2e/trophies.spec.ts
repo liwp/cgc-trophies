@@ -294,20 +294,73 @@ test.describe("hover tooltips", () => {
 });
 
 test.describe("a trophy's row on the home page", () => {
-  const row = (page: Page) =>
-    page.locator("tr", { hasText: "Pot Pewter Pringle" });
+  const row = (page: Page, name: string) =>
+    page.getByRole("table").locator("tbody tr", { hasText: name });
+  const expand = (page: Page, name: string) =>
+    page
+      .getByRole("table")
+      .getByRole("button", { name: `Contenders for ${name}` });
 
-  test("opens the trophy page from anywhere in it", async ({ page }) => {
+  test("folds out places 2 to 5 from anywhere on it, then a link to all results", async ({
+    page,
+  }) => {
     await page.goto("/?season=2024");
-    // Forced: the link's overlay covers the score, which is the point; the
-    // click still lands at the score's position and hits the overlay.
-    await row(page).getByText("18682").click({ force: true });
+    const rows = page.getByRole("table").locator("tbody tr");
+    // Counted once the table is there, not while the flights load.
+    await expect(row(page, "Pot Pewter Pringle")).toBeVisible();
+    const before = await rows.count();
+    await row(page, "Pot Pewter Pringle").getByText("18682").click();
+    await expect(expand(page, "Pot Pewter Pringle")).toHaveAttribute(
+      "aria-expanded",
+      "true",
+    );
+    // Four runners-up, then the link.
+    await expect(rows).toHaveCount(before + 5);
+    const first = rows.nth(1);
+    await expect(first).toContainText(/^\s*2\s*Peter Baker\s*18426 pts/);
+    await expect(page).toHaveURL(/\/\?season=2024$/);
+    await page.getByRole("link", { name: "All results" }).click();
     await expect(
       page.getByRole("heading", { name: "Pot Pewter Pringle" }),
     ).toBeVisible();
   });
 
-  test("still shows the summary's tooltip, not the trophy page", async ({
+  test("the trophy's name still opens its page", async ({ page }) => {
+    await page.goto("/?season=2024");
+    await row(page, "Pot Pewter Pringle")
+      .getByRole("link", { name: "Pot Pewter Pringle" })
+      .click();
+    await expect(
+      page.getByRole("heading", { name: "Pot Pewter Pringle" }),
+    ).toBeVisible();
+  });
+
+  test("a flight trophy's contenders are its pilots' best flights", async ({
+    page,
+  }) => {
+    await page.goto("/?season=2024");
+    await expand(page, "Mug Metal Machin Trophy").click();
+    const rows = page.getByRole("table").locator("tbody tr");
+    const at = await rows.evaluateAll((trs) =>
+      trs.findIndex((tr) =>
+        tr.textContent?.includes("Mug Metal Machin Trophy"),
+      ),
+    );
+    // As on its page: James Alexander second, no pilot twice.
+    await expect(rows.nth(at + 1)).toContainText(/^\s*2\s*James Alexander/);
+    const names = await Promise.all(
+      [1, 2, 3, 4].map((n) =>
+        rows
+          .nth(at + n)
+          .locator("td")
+          .nth(1)
+          .innerText(),
+      ),
+    );
+    expect(new Set(names).size).toBe(4);
+  });
+
+  test("still shows the summary's tooltip without opening the row", async ({
     page,
   }) => {
     await page.goto("/?season=2024");
@@ -315,17 +368,41 @@ test.describe("a trophy's row on the home page", () => {
     await expect(doubleCenturyTip(page)).toBeVisible();
     await expect(page).toHaveURL(/\/\?season=2024$/);
   });
+
+  test("stays open across Back", async ({ page }) => {
+    await page.goto("/?season=2024");
+    await expand(page, "Pot Pewter Pringle").click();
+    await page.getByRole("link", { name: "All results" }).click();
+    await expect(
+      page.getByRole("heading", { name: "Pot Pewter Pringle" }),
+    ).toBeVisible();
+    await page.goBack();
+    await expect(expand(page, "Pot Pewter Pringle")).toHaveAttribute(
+      "aria-expanded",
+      "true",
+    );
+  });
 });
 
-test.describe("a trophy's row on a phone @touch", () => {
+test.describe("a trophy's card on a phone @touch", () => {
   test.use({ viewport: { width: 360, height: 740 }, hasTouch: true });
 
-  test("opens the trophy page from its winner", async ({ page }) => {
+  test("folds out its contenders from its winner, and links to all results", async ({
+    page,
+  }) => {
     await page.goto("/?season=2024");
-    await page
-      .locator("li", { hasText: "Pot Pewter Pringle" })
-      .getByText("Alex Holswilder")
-      .tap({ force: true });
+    const card = page.locator("ul.sm\\:hidden > li", {
+      hasText: "Pot Pewter Pringle",
+    });
+    await card.getByText("Alex Holswilder").tap();
+    await expect(
+      card.getByRole("button", { name: "Contenders for Pot Pewter Pringle" }),
+    ).toHaveAttribute("aria-expanded", "true");
+    await expect(card.getByRole("listitem")).toHaveCount(4);
+    await expect(card.getByRole("listitem").first()).toContainText(
+      "Peter Baker",
+    );
+    await card.getByRole("link", { name: "All results" }).tap();
     await expect(
       page.getByRole("heading", { name: "Pot Pewter Pringle" }),
     ).toBeVisible();

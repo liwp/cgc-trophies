@@ -11,6 +11,7 @@ import type {
 } from "../types";
 import { ladderEval, ladderQualifyingFlights, trophyEval } from "./eval";
 import { type Podium, podiumPlaces } from "./medals";
+import { pilotStandings, sharedPositions } from "./positions";
 import { formatPilotName } from "./trophyCopyData";
 
 export type TrophyResults = (
@@ -150,27 +151,57 @@ export function formatScore({
   return `${value.toFixed(unit === "pts" ? 0 : 1)} ${unit}`;
 }
 
+/** A line of a trophy's standings, as the home page shows it. */
+export interface Placing {
+  /** Unique within the trophy: the flight's id, or the ladder result's key. */
+  key: string;
+  /** Ties share a place (1, 2, 2, 4), as on the trophy pages. */
+  position: number;
+  /** The pilot, or a syndicate's glider and its pilots. */
+  name: string;
+  /** "512.3 km", "1234 pts". */
+  score: string;
+}
+
+/**
+ * A trophy's standings, best first, as its page numbers them: a flight
+ * trophy's pilots by their best flight, a ladder's totals.
+ */
+export function placings(evaluated: TrophyResults): Placing[] {
+  if (evaluated.type === "flight")
+    return pilotStandings(evaluated.results).map(({ best, position }) => ({
+      key: best.id,
+      position,
+      name: formatPilotName(best.pilot),
+      score: formatScore(best.score),
+    }));
+  const syndicate = evaluated.trophy.groupBy === "registration";
+  const positions = sharedPositions(evaluated.results.map((r) => r.totalScore));
+  return evaluated.results.map((result, i) => ({
+    key: result.key,
+    position: positions[i],
+    name: syndicate
+      ? `${result.key} (${result.pilots.map(formatPilotName).join(", ")})`
+      : formatPilotName(result.key),
+    score: formatScore({ value: result.totalScore, unit: "pts" }),
+  }));
+}
+
+/** How many runners-up the home page lists under a trophy's winner. */
+export const CONTENDERS = 4;
+
+/** The runners-up after the winner: places 2 to 5, ties shared. */
+export const contenders = (evaluated: TrophyResults): Placing[] =>
+  placings(evaluated).slice(1, 1 + CONTENDERS);
+
 /** The winner's display name, or undefined when nothing qualified. */
 export function winnerName(evaluated: TrophyResults): string | undefined {
-  if (evaluated.type === "ladder") {
-    const [winner] = evaluated.results;
-    if (!winner) return undefined;
-    return evaluated.trophy.groupBy === "registration"
-      ? `${winner.key} (${winner.pilots.map(formatPilotName).join(", ")})`
-      : formatPilotName(winner.key);
-  }
-  const [winner] = evaluated.results;
-  return winner && formatPilotName(winner.pilot);
+  return placings(evaluated)[0]?.name;
 }
 
 /** The winner's formatted score, or undefined when nothing qualified. */
 export function winnerScore(evaluated: TrophyResults): string | undefined {
-  if (evaluated.type === "ladder") {
-    const [winner] = evaluated.results;
-    return winner && formatScore({ value: winner.totalScore, unit: "pts" });
-  }
-  const [winner] = evaluated.results;
-  return winner && formatScore(winner.score);
+  return placings(evaluated)[0]?.score;
 }
 
 /** The flights that make up the winning result (none when nothing qualified). */

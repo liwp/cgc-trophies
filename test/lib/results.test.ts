@@ -1,6 +1,9 @@
 import {
+  CONTENDERS,
+  contenders,
   evaluateTrophy,
   formatScore,
+  placings,
   selectSeasonFlights,
   type TrophyResults,
   winnerFlights,
@@ -275,5 +278,71 @@ describe("selectSeasonFlights", () => {
 
     expect(allFlights.map((f) => f.id)).toEqual(["home", "away"]);
     expect(flights.map((f) => f.id)).toEqual(["home"]);
+  });
+});
+
+describe("placings and contenders", () => {
+  const flight = (results: ScoredFlight[]): TrophyResults => ({
+    type: "flight",
+    trophy: flightTrophy,
+    results,
+    excluded: [],
+  });
+  const ladder = (results: LadderResult[]): TrophyResults => ({
+    type: "ladder",
+    trophy: ladderTrophy,
+    results,
+    excluded: [],
+  });
+
+  it("ranks a flight trophy by each pilot's best flight, ties shared", () => {
+    const evaluated = flight([
+      scored("A, Al", 90, "kph", "a1"),
+      scored("A, Al", 88, "kph", "a2"),
+      scored("B, Bo", 80, "kph", "b1"),
+      scored("C, Cy", 80, "kph", "c1"),
+      scored("D, Di", 70, "kph", "d1"),
+    ]);
+    expect(placings(evaluated)).toEqual([
+      { key: "a1", position: 1, name: "Al A", score: "90.0 kph" },
+      { key: "b1", position: 2, name: "Bo B", score: "80.0 kph" },
+      { key: "c1", position: 2, name: "Cy C", score: "80.0 kph" },
+      { key: "d1", position: 4, name: "Di D", score: "70.0 kph" },
+    ]);
+  });
+
+  it("ranks a ladder by totals, ties shared", () => {
+    const evaluated = ladder([
+      ladderResult({ key: "A, Al", totalScore: 900 }),
+      ladderResult({ key: "B, Bo", totalScore: 900 }),
+      ladderResult({ key: "C, Cy", totalScore: 700 }),
+    ]);
+    expect(
+      placings(evaluated).map((p) => [p.name, p.position, p.score]),
+    ).toEqual([
+      ["Al A", 1, "900 pts"],
+      ["Bo B", 1, "900 pts"],
+      ["Cy C", 3, "700 pts"],
+    ]);
+  });
+
+  it("lists the runners-up after the winner: places 2 to 5", () => {
+    const evaluated = flight(
+      ["A", "B", "C", "D", "E", "F"].map((p, i) =>
+        scored(`${p}, X`, 100 - i, "kph", p),
+      ),
+    );
+    expect(contenders(evaluated).map((c) => c.key)).toEqual([
+      "B",
+      "C",
+      "D",
+      "E",
+    ]);
+    expect(CONTENDERS).toBe(4);
+  });
+
+  it("has no runners-up for a lone result or none", () => {
+    expect(contenders(flight([scored("A, X", 90)]))).toEqual([]);
+    expect(contenders(flight([]))).toEqual([]);
   });
 });
