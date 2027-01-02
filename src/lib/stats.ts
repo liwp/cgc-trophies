@@ -129,12 +129,7 @@ const avgSpeedKph = (flights: Flight[]) => {
  * Club totals for one season's claimed ("C") flights. Completed means a
  * completed task, as in the distance categories above.
  */
-function seasonSummary(
-  flights: Flight[],
-  season: number,
-  seasonConfig: SeasonConfig,
-): SeasonSummary {
-  const claimed = claimedInSeason(flights, season, seasonConfig);
+function seasonSummaryOf(claimed: Flight[]): SeasonSummary {
   const pct = (pred: (f: Flight) => boolean) =>
     claimed.length ? (100 * claimed.filter(pred).length) / claimed.length : 0;
   return {
@@ -168,13 +163,9 @@ export interface PilotStats {
 }
 
 /** Per-pilot totals for a season's claimed flights, most points first. */
-function pilotStats(
-  flights: Flight[],
-  season: number,
-  seasonConfig: SeasonConfig,
-): PilotStats[] {
+function pilotStatsOf(claimed: Flight[]): PilotStats[] {
   const byPilot = groupBy(
-    sortBy(claimedInSeason(flights, season, seasonConfig), (f) => f.date),
+    sortBy(claimed, (f) => f.date),
     (f) => f.pilot,
   );
   const stats = Object.entries(byPilot).map(([pilot, pilotFlights]) => {
@@ -213,12 +204,11 @@ export interface MonthActivity {
  * Claimed flights and scoring km per calendar month of the season, from the
  * season's first month to its last, including months without flights.
  */
-function monthlyActivity(
-  flights: Flight[],
+function monthlyActivityOf(
+  claimed: Flight[],
   season: number,
   seasonConfig: SeasonConfig,
 ): MonthActivity[] {
-  const claimed = claimedInSeason(flights, season, seasonConfig);
   const { start, end } = seasonConfig;
   const months = ((end.month - start.month + 12) % 12) + 1;
   return Array.from({ length: months }, (_, i) => {
@@ -245,15 +235,8 @@ export interface DayStats {
 }
 
 /** The season's days with the most scoring km (then most flights), best first. */
-function bestDays(
-  flights: Flight[],
-  season: number,
-  seasonConfig: SeasonConfig,
-  limit = 10,
-): DayStats[] {
-  const byDay = groupBy(claimedInSeason(flights, season, seasonConfig), (f) =>
-    f.date.getTime(),
-  );
+function bestDaysOf(claimed: Flight[], limit = 10): DayStats[] {
+  const byDay = groupBy(claimed, (f) => f.date.getTime());
   const days = Object.values(byDay).map((dayFlights) => ({
     date: dayFlights[0].date,
     flights: orderBy(dayFlights, (f) => f.task.scoringDistanceKm, "desc"),
@@ -299,12 +282,7 @@ const taskCount = (fs: Flight[]): TaskCount => ({
 });
 
 /** The season's tasks: completed vs attempted per distance category and shape. */
-function taskBreakdown(
-  flights: Flight[],
-  season: number,
-  seasonConfig: SeasonConfig,
-): TaskBreakdown {
-  const claimed = claimedInSeason(flights, season, seasonConfig);
+function taskBreakdownOf(claimed: Flight[]): TaskBreakdown {
   const stats = calculateStats(claimed);
   const byShape = groupBy(claimed, shapeOf);
   return {
@@ -338,13 +316,8 @@ export const routeOf = (f: Flight) => [
  * GRL-RUS-RAM-GRL and GRL-RAM-RUS-GRL). Tasks using a user-defined point (a
  * code starting with "*") are left out, as nobody else can fly them.
  */
-function topTasks(
-  flights: Flight[],
-  season: number,
-  seasonConfig: SeasonConfig,
-  limit = 10,
-): TopTask[] {
-  const tasks = claimedInSeason(flights, season, seasonConfig).filter((f) =>
+function topTasksOf(claimed: Flight[], limit = 10): TopTask[] {
+  const tasks = claimed.filter((f) =>
     routeOf(f).every((code) => code && !code.startsWith("*")),
   );
   const byTask = groupBy(tasks, (f) => {
@@ -412,15 +385,9 @@ const fmtKm = (v: number) =>
  * The season's award cards. Ties go to the earlier flight (or the pilot
  * first by name); a card is left out when nothing qualifies.
  */
-function superlatives(
-  flights: Flight[],
-  season: number,
-  seasonConfig: SeasonConfig,
-): Superlative[] {
-  const claimed = sortBy(claimedInSeason(flights, season, seasonConfig), (f) =>
-    f.date.getTime(),
-  );
-  const pilots = pilotStats(flights, season, seasonConfig);
+function superlativesOf(seasonClaimed: Flight[]): Superlative[] {
+  const claimed = sortBy(seasonClaimed, (f) => f.date.getTime());
+  const pilots = pilotStatsOf(claimed);
   // orderBy is stable, so equal flights keep date order
   const top = (fs: Flight[], value: (f: Flight) => number) =>
     orderBy(fs, value, "desc")[0];
@@ -548,13 +515,10 @@ const isClubGlider = (glider: ClubGlider) => {
 };
 
 /** Each club glider's season, in the order configured, unflown ones too. */
-function clubGliderStats(
-  flights: Flight[],
-  season: number,
-  seasonConfig: SeasonConfig,
+function clubGliderStatsOf(
+  claimed: Flight[],
   gliders: ClubGlider[],
 ): ClubGliderStats[] {
-  const claimed = claimedInSeason(flights, season, seasonConfig);
   return gliders.map((glider) => {
     const gliderFlights = orderBy(
       claimed.filter(isClubGlider(glider)),
@@ -662,6 +626,70 @@ function pilotStatsCopyData(stats: PilotStats[]): string[][] {
   ];
 }
 
+// The season's figures from all the flights: each filters the season's
+// claimed flights, then works on those.
+const seasonSummary = (
+  flights: Flight[],
+  season: number,
+  seasonConfig: SeasonConfig,
+): SeasonSummary =>
+  seasonSummaryOf(claimedInSeason(flights, season, seasonConfig));
+
+const pilotStats = (
+  flights: Flight[],
+  season: number,
+  seasonConfig: SeasonConfig,
+): PilotStats[] => pilotStatsOf(claimedInSeason(flights, season, seasonConfig));
+
+const monthlyActivity = (
+  flights: Flight[],
+  season: number,
+  seasonConfig: SeasonConfig,
+): MonthActivity[] =>
+  monthlyActivityOf(
+    claimedInSeason(flights, season, seasonConfig),
+    season,
+    seasonConfig,
+  );
+
+const bestDays = (
+  flights: Flight[],
+  season: number,
+  seasonConfig: SeasonConfig,
+  limit = 10,
+): DayStats[] =>
+  bestDaysOf(claimedInSeason(flights, season, seasonConfig), limit);
+
+const taskBreakdown = (
+  flights: Flight[],
+  season: number,
+  seasonConfig: SeasonConfig,
+): TaskBreakdown =>
+  taskBreakdownOf(claimedInSeason(flights, season, seasonConfig));
+
+const topTasks = (
+  flights: Flight[],
+  season: number,
+  seasonConfig: SeasonConfig,
+  limit = 10,
+): TopTask[] =>
+  topTasksOf(claimedInSeason(flights, season, seasonConfig), limit);
+
+const superlatives = (
+  flights: Flight[],
+  season: number,
+  seasonConfig: SeasonConfig,
+): Superlative[] =>
+  superlativesOf(claimedInSeason(flights, season, seasonConfig));
+
+const clubGliderStats = (
+  flights: Flight[],
+  season: number,
+  seasonConfig: SeasonConfig,
+  gliders: ClubGlider[],
+): ClubGliderStats[] =>
+  clubGliderStatsOf(claimedInSeason(flights, season, seasonConfig), gliders);
+
 // Non-breaking spaces keep each label on one line.
 /** The stats page's distance bars, in order: every category but "open". */
 const BAND_LABELS: Record<Exclude<CategoryKey, "open">, string> = {
@@ -723,23 +751,34 @@ function seasonStats(
   clubGliders: ClubGlider[] = [],
 ): SeasonStats {
   const previousSeason = season - 1;
-  const tasks = taskBreakdown(flights, season, seasonConfig);
+  // Each season's claimed flights, filtered once.
+  const claimed = claimedInSeason(flights, season, seasonConfig);
+  const previousClaimed = claimedInSeason(
+    flights,
+    previousSeason,
+    seasonConfig,
+  );
+  const tasks = taskBreakdownOf(claimed);
   return {
     season,
     previousSeason,
-    current: seasonSummary(flights, season, seasonConfig),
-    previous: seasonSummary(flights, previousSeason, seasonConfig),
-    highlights: superlatives(flights, season, seasonConfig),
+    current: seasonSummaryOf(claimed),
+    previous: seasonSummaryOf(previousClaimed),
+    highlights: superlativesOf(claimed),
     tasks: {
       bands: bars(BAND_LABELS, tasks.bands),
       shapes: bars(SHAPE_LABELS, tasks.shapes),
     },
-    topTasks: topTasks(flights, season, seasonConfig),
-    days: bestDays(flights, season, seasonConfig),
-    pilots: pilotStats(flights, season, seasonConfig),
-    clubGliders: clubGliderStats(flights, season, seasonConfig, clubGliders),
-    months: monthlyActivity(flights, season, seasonConfig),
-    previousMonths: monthlyActivity(flights, previousSeason, seasonConfig),
+    topTasks: topTasksOf(claimed),
+    days: bestDaysOf(claimed),
+    pilots: pilotStatsOf(claimed),
+    clubGliders: clubGliderStatsOf(claimed, clubGliders),
+    months: monthlyActivityOf(claimed, season, seasonConfig),
+    previousMonths: monthlyActivityOf(
+      previousClaimed,
+      previousSeason,
+      seasonConfig,
+    ),
   };
 }
 
