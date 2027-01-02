@@ -17,7 +17,7 @@ bun run build                        # Production build
 bun run lint                         # Biome check (lint + format + import sorting, read-only)
 bun run typecheck                    # tsc for the app and the tests (CI runs this; vite build doesn't type-check)
 bun run format                       # Biome check --write (apply fixes)
-bun run test                         # Run all tests (Vitest) — use `bun run test`, NOT `bun test`
+bun run test                         # Run all tests (Vitest)
 bun run test --watch                 # Watch mode
 bun run test test/lib/eval.test.ts   # Run a single test file
 bun run test:coverage                # Run tests with v8 coverage report
@@ -29,24 +29,11 @@ config — always use `bun run test` to run the Vitest suite.
 
 ## Architecture
 
-### Data Flow
-
-1. **External API**: `api.bgaladder.net/api/getlogfilescsv/{year}/{club}` returns CSV flight data (CORS-enabled)
-2. **Client fetch** (`src/lib/fetchFlights.ts`): `fetchFlights(start, end)` fetches the CSV for the year range directly from the BGA API (no backend proxy) and parses it via `parseCsv()` (`src/lib/csv.ts`) with a field spec (`src/lib/flightCsvSpec.ts`)
-3. **Client**: `useFlights()` hook (SWR) calls `fetchFlights()`, filters to Gransden Lodge flights, resolves season from URL query. The app has no API routes — it's purely client-side.
-4. **Evaluation**: `seasonResults()` (`src/lib/results.ts`) scores every trophy for a season via `trophyEval()` for flight trophies and `ladderEval()` for ladder trophies (`src/lib/eval.ts`), and derives podium places (`src/lib/medals.ts`)
-5. **Config**: All club-specific config (club info, season, trophies) in `trophies.config.ts` at project root
-
-### Trophy Types
-
-- **FlightTrophy** (`type?: "flight"`): Uses a DSL of `[op, ...args]` expressions evaluated as a lodash chain. Operations: `filter`, `score`, `sort`. Each trophy's `expr` array defines its scoring pipeline. Expressions are typed (`TrophyExpr` in `src/types.ts`, with field paths derived from `Flight`), so a misspelt field, wrong comparator/value type, unit or sort order in `trophies.config.ts` is a compile error; `test/lib/trophyExpr.test.ts` pins down what is rejected.
-- **LadderTrophy** (`type: "ladder"`): Groups flights by pilot or glider registration, takes top N by `crossCountryPoints`, sums scores. The Complicity Cup uses `groupBy: "registration"`, which requires at least 2 distinct pilots.
-- **Summary and description**: every trophy has a one-line plain-text `summary` (home and admin pages) and a Markdown `description` (trophy page, rendered by `src/components/Markdown.tsx`). A ladder trophy's summary is its ladder's name.
-- **Excluded flights**: `excludedFlights` in `trophies.config.ts` (club-wide) and a flight trophy's `exclude` map flights to a reason. Excluded flights are scored but kept out of the results, so the next-best flight counts; `evaluateTrophy` returns them as `excluded`, which the golden test records. Don't show them on any page: the whole site is public, `/admin` included.
+A purely client-side pipeline: BGA Ladder CSV → `useFlights()` → `seasonResults()` (`src/lib/results.ts`) → pages. All club config lives in `trophies.config.ts`. Read `docs/architecture.md` before changing data flow, the trophy DSL or ladder scoring.
 
 ### Season-scoped trophy history
 
-A trophy's headline `summary`/`description`/`expr` describe the CURRENT task definition. When a trophy's task changes (e.g. its turnpoints), the OLD `summary`/`description`/`expr`/`season` are preserved as an entry in `history: TrophyVersion[]` (fields an entry leaves out come from the headline trophy), each tagged with an inclusive `untilSeason` (the last season that version applied to). `resolveTrophy` (`src/lib/results.ts`) picks the right version for a given season — the smallest `untilSeason` that is `>= season`, falling back to the headline fields if none match. Pages get a season's results from `seasonResults(season, flights)`, which scores every trophy (resolving its history) and returns each trophy's results, resolved trophy included, plus each flight's podium places; read `summary`, `description` and `expr` from those results' `trophy`, not the config object. Anything else reading them for a specific season MUST call `resolveTrophy` first. For example, a turnpoint change from 2026 onward looks like:
+When a trophy's task changes, its old `summary`/`description`/`expr`/`season` go into `history` with an inclusive `untilSeason`, and the headline fields describe the current task. Read a trophy's text or `expr` for a season from `seasonResults(...).trophies[i].trophy`, or call `resolveTrophy(trophy, season)`; the config object is only right for the current season. For example, a turnpoint change from 2026 onward looks like:
 
 ```ts
 {
@@ -77,16 +64,12 @@ A trophy's headline `summary`/`description`/`expr` describe the CURRENT task def
 - Season boundary: before March 1 = previous year's season (`src/lib/season.ts:currentSeason`)
 - Fetches 3 years of data (season-1 to season+1) to handle cross-year trophies like Kelman Clock (Oct-Mar)
 
-### Lodash
-
-Lodash may be imported either as a default import (`import _ from "lodash"`, then destructure) or named (`import { chain } from "lodash"`) — both work under Vite. (The old default-import-only rule was a Next.js `optimizePackageImports` workaround and no longer applies.)
-
 ### Testing
 
-- Vitest 5, configured in the `test` block of `vite.config.ts` (`environment: "node"`, `globals: true`, setup in `test/setup.ts`)
+- Vitest, configured in the `test` block of `vite.config.ts` (`environment: "node"`, `globals: true`, setup in `test/setup.ts`)
 - Tests in `test/` directory, excluded from `tsconfig.json` and type-checked separately via `tsconfig.test.json` (adds the `vitest/globals` types); `bun run typecheck` runs both
 - Tests import from `../../src/` paths (not aliases)
-- The Playwright suite builds and serves this checkout on port 3100 and never reuses a running server (a dev server on 3000 may be another worktree's, with different code and hot reloads); if 3100 is taken, the run fails
+- The Playwright suite builds and serves this checkout on port 3100 and never reuses a running server (a dev server on 3000 may be another worktree's, with different code and hot reloads); if 3100 is taken (often another worktree's e2e run), rerun with `TROPHIES_E2E_PORT=<free port> bun run test:e2e`
 - Component tests (`test/components/*.test.tsx`) render with `react-dom/server` `renderToStaticMarkup` and mock hooks with `vi.mock`; the environment has no DOM, so assert on the markup. Page-level behaviour and accessibility are covered by the Playwright suite (`e2e/`)
 - Coverage via `@vitest/coverage-v8` (`bun run test:coverage`); `src/main.tsx`, `src/App.tsx`, presentational React (`src/pages/**`, `src/components/**`, `src/styles/**`, covered by the Playwright suite instead), and `*.d.ts` are excluded. An 80% threshold (statements, branches, functions, lines) is enforced in `vite.config.ts`; ratchet it upward as coverage improves, never lower it
 
@@ -115,10 +98,10 @@ bd close <id>           # Done
   `bd export -o .beads/issues.jsonl && git add .beads/issues.jsonl`.
 - There is deliberately no Dolt remote. Ignore "no Dolt remote configured"
   warnings, and don't run `bd dolt remote add`, `bd dolt push`, or `bd sync`.
-- Commit and push only when asked.
 
 ## Git
 
+- Commit and push only when asked.
 - Make a separate commit for each change that can stand on its own (e.g. a
   refactor, a behaviour fix it enables, a config or test-infrastructure
   change), not one commit per bead or PR. A PR may contain several commits.

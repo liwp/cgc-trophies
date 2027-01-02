@@ -3,8 +3,9 @@ import { defineConfig, devices } from "@playwright/test";
 // The suite builds and serves this checkout on its own port and never reuses a
 // running server: one on the dev port (3000) may be another worktree's dev
 // server, whose code and hot reloads would make the tests pass or fail at
-// random. A port already in use fails the run (strictPort) instead.
-const PORT = 3100;
+// random. A port already in use fails the run (strictPort) instead; set
+// TROPHIES_E2E_PORT to run beside another worktree's suite.
+const PORT = Number(process.env.TROPHIES_E2E_PORT) || 3100;
 
 export default defineConfig({
   testDir: "e2e",
