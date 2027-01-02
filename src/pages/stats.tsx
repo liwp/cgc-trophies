@@ -21,18 +21,7 @@ import { flightLists } from "../lib/flightLists";
 import type { Podium } from "../lib/medals";
 import { usePageHistory, withParams } from "../lib/pageHistory";
 import { seasonResults } from "../lib/results";
-import {
-  bestDays,
-  clubGliderStats,
-  monthlyActivity,
-  pilotStats,
-  type SeasonSummary,
-  seasonSummary,
-  superlatives,
-  type TaskCount,
-  taskBreakdown,
-  topTasks,
-} from "../lib/stats";
+import { type SeasonSummary, seasonStats } from "../lib/stats";
 import useFlights from "../lib/useFlights";
 import type { Flight } from "../types";
 
@@ -55,33 +44,18 @@ const TILES: {
   { key: "completedPct", label: "Completed", format: percent },
 ];
 
-// Non-breaking spaces keep each label on one line
-const DISTANCE_BANDS = [
-  { key: "under300km", label: "<\u00a0300\u00a0km" },
-  { key: "300km", label: "300\u00a0km" },
-  { key: "400km", label: "400\u00a0km" },
-  { key: "500km", label: "500\u00a0km" },
-  { key: "600km", label: "600\u00a0km" },
-  { key: "750km", label: "750+\u00a0km" },
-];
-
-const bar = (label: string, count: TaskCount = { completed: 0, total: 0 }) => ({
-  label,
-  ...count,
-});
-
 const defaultFormat = (v: number) => v.toLocaleString("en-GB");
 
 /** The change from last season, e.g. "+12"; nothing without data. */
 const Change = ({
   current,
   previous,
-  season,
+  previousSeason,
   format,
 }: {
   current: number;
   previous: number;
-  season: number;
+  previousSeason: number;
   format: (value: number) => string;
 }) => {
   if (previous === 0 && current === 0) return null;
@@ -93,7 +67,7 @@ const Change = ({
     <div className={`text-xs ${colour}`}>
       {sign}
       {format(Math.abs(diff))}
-      <span className="sr-only"> vs {season - 1}</span>
+      <span className="sr-only"> vs {previousSeason}</span>
     </div>
   );
 };
@@ -101,11 +75,11 @@ const Change = ({
 const SummaryTiles = ({
   current,
   previous,
-  season,
+  previousSeason,
 }: {
   current: SeasonSummary;
   previous: SeasonSummary;
-  season: number;
+  previousSeason: number;
 }) => (
   <div className="flex flex-col gap-2">
     <ul
@@ -126,14 +100,14 @@ const SummaryTiles = ({
           <Change
             current={current[key]}
             previous={previous[key]}
-            season={season}
+            previousSeason={previousSeason}
             format={format}
           />
         </li>
       ))}
     </ul>
     <p className="text-xs text-gray-400 text-right">
-      Changes are from {season - 1}
+      Changes are from {previousSeason}
     </p>
   </div>
 );
@@ -158,23 +132,12 @@ const StatsPage = () => {
   const summaries = useMemo(() => {
     if (state.status !== "ready") return undefined;
     const flights = homeOnly ? state.flights : state.allFlights;
-    return {
-      current: seasonSummary(flights, state.season, CONFIG.season),
-      previous: seasonSummary(flights, state.season - 1, CONFIG.season),
-      highlights: superlatives(flights, state.season, CONFIG.season),
-      tasks: taskBreakdown(flights, state.season, CONFIG.season),
-      topTasks: topTasks(flights, state.season, CONFIG.season),
-      days: bestDays(flights, state.season, CONFIG.season),
-      pilots: pilotStats(flights, state.season, CONFIG.season),
-      clubGliders: clubGliderStats(
-        flights,
-        state.season,
-        CONFIG.season,
-        CONFIG.clubGliders ?? [],
-      ),
-      months: monthlyActivity(flights, state.season, CONFIG.season),
-      previousMonths: monthlyActivity(flights, state.season - 1, CONFIG.season),
-    };
+    return seasonStats(
+      flights,
+      state.season,
+      CONFIG.season,
+      CONFIG.clubGliders ?? [],
+    );
   }, [state, homeOnly]);
 
   // The lists the flight pop-up steps through, as the tables show them.
@@ -220,7 +183,7 @@ const StatsPage = () => {
             <SummaryTiles
               current={summaries.current}
               previous={summaries.previous}
-              season={season}
+              previousSeason={summaries.previousSeason}
             />
             <Superlatives cards={summaries.highlights} />
             <section className="flex flex-col gap-2">
@@ -229,6 +192,7 @@ const StatsPage = () => {
                 <MonthlyChart
                   title="Flights"
                   season={season}
+                  previousSeason={summaries.previousSeason}
                   months={summaries.months}
                   previous={summaries.previousMonths}
                   value={(m) => m.flights}
@@ -237,6 +201,7 @@ const StatsPage = () => {
                 <MonthlyChart
                   title="km"
                   season={season}
+                  previousSeason={summaries.previousSeason}
                   months={summaries.months}
                   previous={summaries.previousMonths}
                   value={(m) => m.scoringKm}
@@ -264,21 +229,11 @@ const StatsPage = () => {
               <div className="grid gap-3 md:grid-cols-[2fr_1fr]">
                 <CompletionChart
                   title="By distance"
-                  bars={DISTANCE_BANDS.map(({ key, label }) =>
-                    bar(label, summaries.tasks.bands[key]),
-                  )}
+                  bars={summaries.tasks.bands}
                 />
                 <CompletionChart
                   title="By shape"
-                  bars={[
-                    bar("FAI triangle", summaries.tasks.shapes["fai-triangle"]),
-                    bar("Triangle", summaries.tasks.shapes.triangle),
-                    bar(
-                      "Out & return",
-                      summaries.tasks.shapes["out-and-return"],
-                    ),
-                    bar("Other", summaries.tasks.shapes.other),
-                  ]}
+                  bars={summaries.tasks.shapes}
                 />
               </div>
             </section>

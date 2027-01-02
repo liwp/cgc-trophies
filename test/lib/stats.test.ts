@@ -6,6 +6,7 @@ import {
   monthlyActivity,
   pilotStats,
   pilotStatsCopyData,
+  seasonStats,
   seasonSummary,
   superlatives,
   taskBreakdown,
@@ -851,5 +852,66 @@ describe("clubGliderStats", () => {
       ["HTV", 0],
       ["PZ", 1],
     ]);
+  });
+});
+
+describe("seasonStats", () => {
+  const calendar = {
+    start: { month: 1, day: 1 },
+    end: { month: 12, day: 31 },
+  };
+  const flight = (
+    id: string,
+    task: Partial<Flight["task"]>,
+    date = "2025-06-01",
+  ) => baseFlight({ id, date: new Date(date), task });
+  const flights = [
+    flight("a", {
+      taskDistanceKm: 320,
+      taskShape: "triangle",
+      isFaiTriangle: true,
+    }),
+    flight("b", {
+      taskDistanceKm: 510,
+      taskShape: "out-and-return",
+      isCompleted: false,
+    }),
+    flight("c", { taskDistanceKm: 100, taskShape: "other" }, "2024-06-01"),
+  ];
+  const stats = seasonStats(flights, 2025, calendar);
+
+  it("is the season's model, with last season to compare with", () => {
+    expect(stats.season).toBe(2025);
+    expect(stats.previousSeason).toBe(2024);
+    expect(stats.current.flights).toBe(2);
+    expect(stats.previous.flights).toBe(1);
+    expect(stats.months).toHaveLength(12);
+    expect(stats.previousMonths[5].flights).toBe(1);
+    expect(stats.pilots.map((p) => p.flights)).toEqual([2]);
+  });
+
+  it("labels every distance bar, in order, without the open category", () => {
+    expect(stats.tasks.bands).toEqual([
+      { label: "< 300 km", completed: 0, total: 0 },
+      { label: "300 km", completed: 1, total: 1 },
+      { label: "400 km", completed: 0, total: 0 },
+      { label: "500 km", completed: 0, total: 1 },
+      { label: "600 km", completed: 0, total: 0 },
+      { label: "750+ km", completed: 0, total: 0 },
+    ]);
+  });
+
+  it("labels every shape bar, in order", () => {
+    expect(stats.tasks.shapes).toEqual([
+      { label: "FAI triangle", completed: 1, total: 1 },
+      { label: "Triangle", completed: 0, total: 0 },
+      { label: "Out & return", completed: 0, total: 1 },
+      { label: "Other", completed: 0, total: 0 },
+    ]);
+  });
+
+  it("has a bar for every distance category but open, and every shape", () => {
+    expect(stats.tasks.bands).toHaveLength(categories.length - 1);
+    expect(stats.tasks.shapes).toHaveLength(4);
   });
 });

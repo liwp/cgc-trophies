@@ -42,7 +42,10 @@ const categories = [
     key: "750km",
     pred: ({ task: { taskDistanceKm } }: Flight) => 750 <= taskDistanceKm,
   },
-];
+] as const;
+
+/** A distance category's key ("open" is every task). */
+export type CategoryKey = (typeof categories)[number]["key"];
 
 function updateCategory(
   stats: CategoryStat | undefined,
@@ -276,7 +279,7 @@ const shapeOf = (f: Flight): ShapeKey =>
 
 export interface TaskBreakdown {
   /** Per distance category (see `categories`), keyed like them. */
-  bands: Record<string, TaskCount>;
+  bands: Record<CategoryKey, TaskCount>;
   shapes: Record<ShapeKey, TaskCount>;
 }
 
@@ -306,14 +309,14 @@ function taskBreakdown(
   const byShape = groupBy(claimed, shapeOf);
   return {
     bands: Object.fromEntries(
-      categories.map(({ key }) => [
+      categories.map(({ key }): [CategoryKey, TaskCount] => [
         key,
         {
           completed: stats[key]?.completed ?? 0,
           total: stats[key]?.total ?? 0,
         },
       ]),
-    ),
+    ) as Record<CategoryKey, TaskCount>,
     shapes: {
       "fai-triangle": taskCount(byShape["fai-triangle"] ?? []),
       triangle: taskCount(byShape.triangle ?? []),
@@ -659,6 +662,87 @@ function pilotStatsCopyData(stats: PilotStats[]): string[][] {
   ];
 }
 
+// Non-breaking spaces keep each label on one line.
+/** The stats page's distance bars, in order: every category but "open". */
+const BAND_LABELS: Record<Exclude<CategoryKey, "open">, string> = {
+  under300km: "<\u00a0300\u00a0km",
+  "300km": "300\u00a0km",
+  "400km": "400\u00a0km",
+  "500km": "500\u00a0km",
+  "600km": "600\u00a0km",
+  "750km": "750+\u00a0km",
+};
+
+/** The stats page's shape bars, in order. */
+const SHAPE_LABELS: Record<ShapeKey, string> = {
+  "fai-triangle": "FAI triangle",
+  triangle: "Triangle",
+  "out-and-return": "Out & return",
+  other: "Other",
+};
+
+/** A labelled bar: how many tasks were attempted, and how many completed. */
+export interface CompletionBar extends TaskCount {
+  label: string;
+}
+
+const bars = <K extends string>(
+  labels: Record<K, string>,
+  counts: Record<K, TaskCount>,
+): CompletionBar[] =>
+  (Object.keys(labels) as K[]).map((key) => ({
+    label: labels[key],
+    ...counts[key],
+  }));
+
+/** Everything the stats page shows for a season, from one set of flights. */
+export interface SeasonStats {
+  season: number;
+  /** The season the changes are from. */
+  previousSeason: number;
+  current: SeasonSummary;
+  previous: SeasonSummary;
+  highlights: Superlative[];
+  tasks: { bands: CompletionBar[]; shapes: CompletionBar[] };
+  topTasks: TopTask[];
+  days: DayStats[];
+  pilots: PilotStats[];
+  clubGliders: ClubGliderStats[];
+  months: MonthActivity[];
+  previousMonths: MonthActivity[];
+}
+
+/**
+ * The stats page's model for a season: this season's figures and last
+ * season's to compare with, the task bars labelled.
+ */
+function seasonStats(
+  flights: Flight[],
+  season: number,
+  seasonConfig: SeasonConfig,
+  clubGliders: ClubGlider[] = [],
+): SeasonStats {
+  const previousSeason = season - 1;
+  const tasks = taskBreakdown(flights, season, seasonConfig);
+  return {
+    season,
+    previousSeason,
+    current: seasonSummary(flights, season, seasonConfig),
+    previous: seasonSummary(flights, previousSeason, seasonConfig),
+    highlights: superlatives(flights, season, seasonConfig),
+    tasks: {
+      bands: bars(BAND_LABELS, tasks.bands),
+      shapes: bars(SHAPE_LABELS, tasks.shapes),
+    },
+    topTasks: topTasks(flights, season, seasonConfig),
+    days: bestDays(flights, season, seasonConfig),
+    pilots: pilotStats(flights, season, seasonConfig),
+    clubGliders: clubGliderStats(flights, season, seasonConfig, clubGliders),
+    months: monthlyActivity(flights, season, seasonConfig),
+    previousMonths: monthlyActivity(flights, previousSeason, seasonConfig),
+  };
+}
+
 export {
   bestDays,
   calculateStats,
@@ -668,6 +752,7 @@ export {
   pilotColumns,
   pilotStats,
   pilotStatsCopyData,
+  seasonStats,
   seasonSummary,
   superlatives,
   taskBreakdown,
